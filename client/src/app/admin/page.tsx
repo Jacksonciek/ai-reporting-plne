@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertCircle,
   Bot,
   CheckCircle2,
   Edit3,
-  FileUp,
+  BookOpen,
   FileText,
   History,
   Loader2,
@@ -17,11 +18,14 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  RotateCcw,
   UploadCloud,
   XCircle,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { adminAuth, adminService } from "@/services/admin";
+import { adminAuth, adminService, sampleDocuments } from "@/services/admin";
+import DemoBadge from "@/components/DemoBadge";
+import PdfViewerModal, { PdfTarget } from "@/components/PdfViewerModal";
 import { OcrHistoryEntry, Transaction } from "@/types";
 
 const editableKeys: (keyof Transaction)[] = [
@@ -58,6 +62,14 @@ const emptyForm: Partial<Transaction> = editableKeys.reduce(
   {} as Partial<Transaction>
 );
 
+const formatMoney = (value: unknown) => {
+  if (value === undefined || value === null || value === "") return "-";
+  if (typeof value === "number") return `Rp ${value.toLocaleString("id-ID")}`;
+  const text = String(value).trim();
+  if (/^\d+(\.\d+)?$/.test(text)) return `Rp ${Number(text).toLocaleString("id-ID")}`;
+  return text;
+};
+
 const formatBytes = (bytes: number) => {
   if (!bytes || Number.isNaN(bytes)) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
@@ -84,12 +96,12 @@ export default function AdminPage() {
   }>({ stage: "idle", percent: 0 });
   const [ocrHistory, setOcrHistory] = useState<OcrHistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const statusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [uploadTargetId, setUploadTargetId] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingSampleId, setPendingSampleId] = useState<string | null>(null);
+  const [pdfTarget, setPdfTarget] = useState<PdfTarget | null>(null);
   const [ocrPreviewRecords, setOcrPreviewRecords] = useState<Partial<Transaction>[]>([]);
   const [ocrPreviewHistory, setOcrPreviewHistory] = useState<OcrHistoryEntry | null>(null);
   const [isOcrPreviewOpen, setIsOcrPreviewOpen] = useState(false);
@@ -142,7 +154,7 @@ export default function AdminPage() {
 
     editableKeys.forEach((key) => {
       if (payload[key] !== undefined) {
-        allowed[key] = payload[key];
+        (allowed as Record<string, unknown>)[key] = payload[key];
       }
     });
 
@@ -318,20 +330,28 @@ export default function AdminPage() {
   const resetOcrState = () => {
     setOcrPreviewRecords([]);
     setOcrPreviewHistory(null);
-    setPendingFile(null);
+    setPendingSampleId(null);
     setOcrProgress({ stage: "idle", percent: 0, message: undefined });
     setStatus(null);
   };
 
-  const handleUpload = async (file?: File | null) => {
-    if (!file) return;
+  const handleResetDemo = async () => {
+    adminService.resetDemo();
+    resetOcrState();
+    setForm(emptyForm);
+    await bootstrapAdminData();
+    setStatus({ type: "success", message: "Demo data reset to the original sample transactions" });
+  };
+
+  // Demo: replays prepared extraction results for the bundled PDFs (no upload, no LLM call).
+  const handleUpload = async (sampleId?: string | null) => {
+    if (!sampleId) return;
     setUploading(true);
     setStatus(null);
     try {
       setOcrProgress({ stage: "uploading", percent: 5, message: "Uploading PDF..." });
-      const result = await adminService.uploadDocument(
-        file,
-        uploadTargetId || undefined,
+      const result = await adminService.extractSampleDocument(
+        sampleId,
         ({ percent, stage }) => {
           setOcrProgress({
             stage,
@@ -352,7 +372,7 @@ export default function AdminPage() {
           percent: 100,
           message: "No data extracted from document",
         });
-        setPendingFile(null);
+        setPendingSampleId(null);
         return;
       }
 
@@ -374,7 +394,7 @@ export default function AdminPage() {
         percent: 100,
         message: "Review extracted data in the preview dialog, then confirm to save.",
       });
-      setPendingFile(null);
+      setPendingSampleId(null);
     } catch (error) {
       setStatus({
         type: "error",
@@ -406,15 +426,31 @@ export default function AdminPage() {
       <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_30%_20%,rgba(59,130,246,0.35),transparent_28%),radial-gradient(circle_at_70%_10%,rgba(236,72,153,0.3),transparent_30%),radial-gradient(circle_at_60%_80%,rgba(34,197,235,0.25),transparent_30%)]" />
 
       <div className="relative z-10 max-w-6xl mx-auto px-6 py-12 space-y-10">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.4em] text-cyan-200/80">Admin Console</p>
             <h1 className="text-3xl font-semibold text-white mt-2">OCR Data Intake</h1>
             <p className="text-slate-300 mt-1">
               Manage PDF-sourced transaction data with LLM extraction.
             </p>
+            <DemoBadge withNote className="mt-3" />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <button
+              onClick={handleResetDemo}
+              className="inline-flex items-center gap-2 rounded-xl px-4 py-2 border border-amber-300/40 bg-amber-500/10 text-sm text-amber-100 hover:bg-amber-500/20 transition"
+              title="Restore sample transactions and clear OCR history"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Reset demo
+            </button>
+            <Link
+              href="/documents/"
+              className="inline-flex items-center gap-2 rounded-xl px-4 py-2 border border-white/10 bg-white/5 text-sm hover:bg-white/10 transition"
+            >
+              <BookOpen className="w-4 h-4" />
+              Documents
+            </Link>
             <button
               onClick={() => setForm(emptyForm)}
               className="inline-flex items-center gap-2 rounded-xl px-4 py-2 border border-white/10 bg-white/5 text-sm hover:bg-white/10 transition"
@@ -544,47 +580,73 @@ export default function AdminPage() {
               </div>
 
               <p className="text-sm text-slate-300">
-                Upload a PDF and let the LLM extract transaction fields for you.
+                Pick a sample PDF and see how the LLM extracts transaction fields.
+              </p>
+              <p className="mt-2 rounded-xl border border-amber-300/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                Upload is disabled in demo mode. The bundled documents below replay prepared OCR + LLM results.
               </p>
 
               <div className="mt-4 space-y-3">
                 <button
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 disabled:opacity-60"
+                  disabled
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 opacity-40 cursor-not-allowed"
+                  title="Not available in demo mode"
                 >
-                  <FileUp className="w-4 h-4" />
-                  {uploading ? "Processing..." : "Upload PDF & extract automatically"}
+                  <UploadCloud className="w-4 h-4" />
+                  Upload PDF (disabled in demo)
                 </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    setPendingFile(file);
-                  }}
-                />
 
-                {pendingFile && (
-                  <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-4 space-y-2">
-                    <div className="flex items-center justify-between text-sm text-slate-200">
-                      <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-cyan-300" />
-                        <span className="font-semibold truncate max-w-[200px]">{pendingFile.name}</span>
+                <div className="space-y-2" role="radiogroup" aria-label="Sample documents">
+                  {sampleDocuments.map((sample) => {
+                    const selected = pendingSampleId === sample.id;
+                    return (
+                      <div
+                        key={sample.id}
+                        className={`rounded-2xl border p-3 transition ${
+                          selected
+                            ? "border-cyan-300/60 bg-cyan-500/10"
+                            : "border-white/10 bg-slate-900/50 hover:border-cyan-300/40"
+                        }`}
+                      >
+                        <button
+                          role="radio"
+                          aria-checked={selected}
+                          disabled={uploading}
+                          onClick={() => setPendingSampleId(sample.id)}
+                          className="w-full text-left flex items-center justify-between gap-2 text-sm text-slate-200 disabled:opacity-60"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <FileText className="w-4 h-4 text-cyan-300 shrink-0" />
+                            <span className="min-w-0">
+                              <span className="block font-semibold truncate">{sample.title}</span>
+                              <span className="block text-xs text-slate-400 truncate">{sample.filename}</span>
+                            </span>
+                          </span>
+                          <span className="text-xs text-slate-400 shrink-0">
+                            {formatBytes(sample.filesize_bytes)}
+                          </span>
+                        </button>
+                        <button
+                          onClick={() => setPdfTarget({ document: sample.filename, page: 1 })}
+                          className="mt-2 inline-flex items-center gap-1.5 text-xs text-cyan-300 hover:text-white"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                          View PDF
+                        </button>
                       </div>
-                      <span className="text-xs text-slate-400">{formatBytes(pendingFile.size)}</span>
-                    </div>
-                    <button
-                      disabled={uploading}
-                      onClick={() => handleUpload(pendingFile)}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-blue-500 px-4 py-2 text-sm font-semibold text-slate-900 shadow-lg shadow-emerald-500/25 disabled:opacity-60"
-                    >
-                      {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                      {uploading ? "Processing..." : "Process OCR"}
-                    </button>
-                  </div>
+                    );
+                  })}
+                </div>
+
+                {pendingSampleId && (
+                  <button
+                    disabled={uploading}
+                    onClick={() => handleUpload(pendingSampleId)}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-blue-500 px-4 py-2 text-sm font-semibold text-slate-900 shadow-lg shadow-emerald-500/25 disabled:opacity-60"
+                  >
+                    {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    {uploading ? "Processing..." : "Process OCR"}
+                  </button>
                 )}
 
                 {ocrProgress.stage !== "idle" && (
@@ -647,6 +709,7 @@ export default function AdminPage() {
                     <li>Ensure the PDF is not password protected.</li>
                     <li>Tables or invoice layouts improve accuracy.</li>
                     <li>Missing fields will be stored as empty/null.</li>
+                    <li>Demo: saved rows stay in this browser (localStorage). Use Reset demo to start over.</li>
                   </ul>
                 </div>
               </div>
@@ -810,9 +873,9 @@ export default function AdminPage() {
                     <span className="text-slate-400">Units sold:</span>
                     <span>{trx.jumlah_terjual ?? "-"}</span>
                     <span className="text-slate-400">Unit price:</span>
-                    <span>{trx.harga_satuan ?? "-"}</span>
+                    <span>{formatMoney(trx.harga_satuan)}</span>
                     <span className="text-slate-400">Total sales:</span>
-                    <span>{trx.total_penjualan || "-"}</span>
+                    <span>{formatMoney(trx.total_penjualan)}</span>
                     <span className="text-slate-400">Method:</span>
                     <span>{trx.metode_pembayaran || "-"}</span>
                     <span className="text-slate-400">Status:</span>
@@ -939,7 +1002,7 @@ export default function AdminPage() {
 
                   {ocrPreviewRecords.length === 0 && (
                     <p className="text-sm text-slate-300">
-                      All rows have been removed from the preview. Close this dialog to cancel saving, or upload another PDF.
+                      All rows have been removed from the preview. Close this dialog to cancel saving, or pick another sample PDF.
                     </p>
                   )}
                 </div>
@@ -1005,7 +1068,7 @@ export default function AdminPage() {
 
                       setStatus({
                         type: "success",
-                        message: "Transactions saved to database",
+                        message: "Transactions saved (demo: stored in this browser)",
                       });
                       setOcrProgress({
                         stage: "success",
@@ -1144,7 +1207,7 @@ export default function AdminPage() {
                   <p className="text-sm text-rose-100">Delete transaction</p>
                   <h3 className="text-xl font-semibold text-white">#{deleteTarget?.id_transaksi ?? "-"}</h3>
                   <p className="text-xs text-slate-300">
-                    This action cannot be undone. The record will be removed permanently.
+                    The record will be removed from this demo. Use Reset demo to restore the sample data.
                   </p>
                 </div>
               </div>
@@ -1153,7 +1216,7 @@ export default function AdminPage() {
                 <div className="font-semibold">{deleteTarget?.nama_produk || "Untitled transaction"}</div>
                 <div className="text-xs text-slate-400">
                   {deleteTarget?.kota || "-"} | {deleteTarget?.tanggal || "No date"} | Total:{" "}
-                  {deleteTarget?.total_penjualan ?? "-"}
+                  {formatMoney(deleteTarget?.total_penjualan)}
                 </div>
                 {deleteTarget?.salesperson && (
                   <div className="text-xs text-slate-400">Salesperson: {deleteTarget.salesperson}</div>
@@ -1186,6 +1249,7 @@ export default function AdminPage() {
         )}
       </AnimatePresence>
 
+      <PdfViewerModal target={pdfTarget} onClose={() => setPdfTarget(null)} />
     </div>
   );
 }
