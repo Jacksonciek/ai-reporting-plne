@@ -1,7 +1,11 @@
-import { API_BASE_URL } from './config';
+// Demo auth: local accounts only, no passwords and no server.
+// The original app called POST /api/auth/login and /api/auth/register.
+import { rawStorage } from '@/lib/demoStore';
 
 const TOKEN_KEY = 'ai-reporting-token';
 const USER_KEY = 'ai-reporting-user';
+
+export const DEMO_USERNAME = 'demo-user';
 
 export interface AuthUser {
   id: number;
@@ -14,20 +18,22 @@ export interface LoginResult {
   message?: string;
 }
 
-const saveSession = (token: string, user: AuthUser) => {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
+/** Stable numeric id per username so each demo account keeps its own chat rooms. */
+export const demoUserId = (username: string) => {
+  let hash = 0;
+  for (const char of username.toLowerCase()) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  }
+  return (hash % 900000) + 1000;
 };
 
-const getStoredToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEY);
+const saveSession = (token: string, user: AuthUser) => {
+  rawStorage.set(TOKEN_KEY, token);
+  rawStorage.set(USER_KEY, JSON.stringify(user));
 };
 
 const getStoredUser = (): AuthUser | null => {
-  if (typeof window === 'undefined') return null;
-  const raw = localStorage.getItem(USER_KEY);
+  const raw = rawStorage.get(USER_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as AuthUser;
@@ -36,63 +42,31 @@ const getStoredUser = (): AuthUser | null => {
   }
 };
 
+const startDemoSession = (username: string, message: string): LoginResult => {
+  const name = username.trim() || DEMO_USERNAME;
+  const user: AuthUser = { id: demoUserId(name), username: name };
+  const token = `demo-session-${user.id}`;
+  saveSession(token, user);
+  return { token, user, message };
+};
+
 export const authService = {
-  async login(username: string, password: string): Promise<LoginResult> {
-    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const message = data?.error || data?.message || 'Login failed, please check your credentials.';
-      throw new Error(message);
-    }
-
-    const token: string | undefined = data.token || data?.data?.token;
-    const user: AuthUser | undefined = data.user || data?.data?.user;
-
-    if (!token || !user?.id) {
-      throw new Error('Login response incomplete. Token or user data is missing.');
-    }
-
-    saveSession(token, user);
-    return { token, user, message: data.message };
+  // Password is intentionally ignored: the demo has no real accounts.
+  async login(username: string, _password?: string): Promise<LoginResult> {
+    return startDemoSession(username, 'Signed in to the demo account. Redirecting to dashboard.');
   },
 
   logout() {
-    if (typeof window === 'undefined') return;
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    rawStorage.remove(TOKEN_KEY);
+    rawStorage.remove(USER_KEY);
   },
 
-  async register(username: string, password: string): Promise<LoginResult> {
-    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const message = data?.error || data?.message || 'Registration failed, please try again.';
-      throw new Error(message);
-    }
-
-    const token: string | undefined = data.token || data?.data?.token;
-    const user: AuthUser | undefined = data.user || data?.data?.user;
-
-    if (!token || !user?.id) {
-      throw new Error('Register response incomplete. Token or user data is missing.');
-    }
-
-    saveSession(token, user);
-    return { token, user, message: data.message };
+  async register(username: string, _password?: string): Promise<LoginResult> {
+    return startDemoSession(username, 'Demo account ready. Redirecting to dashboard...');
   },
 
   getToken(): string | null {
-    return getStoredToken();
+    return rawStorage.get(TOKEN_KEY);
   },
 
   getUser(): AuthUser | null {
@@ -100,6 +74,6 @@ export const authService = {
   },
 
   isAuthenticated(): boolean {
-    return Boolean(getStoredToken());
+    return Boolean(rawStorage.get(TOKEN_KEY));
   },
 };

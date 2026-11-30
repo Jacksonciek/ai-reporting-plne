@@ -1,4 +1,9 @@
-// api.ts
+// api.ts — demo implementation.
+// Same interface as the original ApiService, but every call is served from
+// static JSON + localStorage. No requests leave the browser.
+// Original endpoints: /api/<user_id>/rooms, /api/new_room,
+// /api/rooms/<id>/messages, /api/rooms/<id>/messages/bot,
+// /api/analytics/weekly_activity.
 import {
   MessagesResponse,
   RoomsResponse,
@@ -10,18 +15,16 @@ import {
   WeeklyActivity,
 } from '@/types';
 import { authService } from './auth';
-import { API_BASE_URL } from './config';
+import { readJson, wait, writeJson } from '@/lib/demoStore';
+import { DEMO_FALLBACK_ANSWER, findScenarioByQuestion } from '@/lib/scenarios';
+
+const roomsKey = (userId: number) => `rooms:${userId}`;
+const messagesKey = (roomId: string) => `messages:${roomId}`;
+
+// Simulated "thinking" time before the typed answer starts.
+const BOT_DELAY_MS = { min: 900, max: 1600 };
 
 class ApiService {
-  private buildHeaders(extraHeaders: HeadersInit = {}): HeadersInit {
-    const token = authService.getToken();
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...extraHeaders,
-    };
-  }
-
   private getUserId(): number {
     const user = authService.getUser();
     if (!user?.id) {
@@ -30,29 +33,31 @@ class ApiService {
     return user.id;
   }
 
-  private async fetchWithErrorHandling<T>(
-    url: string,
-    options: RequestInit = {}
-  ): Promise<T> {
-    const response = await fetch(url, {
-      ...options,
-      headers: this.buildHeaders(options.headers || {}),
-    });
+  private readRooms(userId: number): Room[] {
+    return readJson<Room[]>(roomsKey(userId), []);
+  }
 
-    const data = await response.json().catch(() => ({}));
+  private writeRooms(userId: number, rooms: Room[]) {
+    writeJson(roomsKey(userId), rooms);
+  }
 
-    if (response.status === 401) {
-      authService.logout();
-      throw new Error('Session expired. Please sign in again.');
-    }
+  private readMessages(roomId: string): Message[] {
+    return readJson<Message[]>(messagesKey(roomId), []);
+  }
 
-    if (!response.ok) {
-      throw new Error(
-        data.message || data.error || `HTTP error! status: ${response.status}`
-      );
-    }
+  private writeMessages(roomId: string, messages: Message[]) {
+    writeJson(messagesKey(roomId), messages);
+  }
 
-    return data as T;
+  private touchRoom(roomId: string) {
+    const userId = this.getUserId();
+    const now = new Date().toISOString();
+    this.writeRooms(
+      userId,
+      this.readRooms(userId).map((room) =>
+        String(room.room_id) === roomId ? { ...room, updated_at: now } : room
+      )
+    );
   }
 
   async getRooms(params: GetRoomsParams = {}): Promise<RoomsResponse> {
@@ -60,187 +65,122 @@ class ApiService {
     const limit = params.limit || 10;
     const page = params.page && params.page > 0 ? params.page : 1;
     const offset = (page - 1) * limit;
-    const url = `${API_BASE_URL}/api/${userId}/rooms?limit=${limit}&offset=${offset}`;
 
-    const response = await this.fetchWithErrorHandling<any>(url);
+    const all = this.readRooms(userId).sort(
+      (a, b) =>
+        new Date(b.updated_at || b.created_at || 0).getTime() -
+        new Date(a.updated_at || a.created_at || 0).getTime()
+    );
 
-    if (response.data && Array.isArray(response.data)) {
-      const rooms: Room[] = response.data.map((room: any) => ({
-        room_id: room.room_id,
-        room_name: room.room_name || 'New chat',
-        created_at: room.created_at,
-        updated_at: room.updated_at || room.created_at,
-        user_id: room.user_id || userId,
-      }));
-
-      return {
-        data: rooms,
-        total: response.total_count || rooms.length,
-        hasMore: offset + limit < (response.total_count || 0),
-      };
-    }
-
-    return { data: [], total: 0, hasMore: false };
+    return {
+      data: all.slice(offset, offset + limit),
+      total: all.length,
+      hasMore: offset + limit < all.length,
+    };
   }
 
   async createRoom(name?: string): Promise<CreateRoomResponse> {
     const userId = this.getUserId();
-    const url = `${API_BASE_URL}/api/new_room`;
-    const body = {
+    const now = new Date().toISOString();
+    const room: Room = {
+      room_id: Date.now(),
       room_name: name || 'New chat',
+      created_at: now,
+      updated_at: now,
       user_id: userId,
     };
-
-    const response = await this.fetchWithErrorHandling<any>(url, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-
-    return {
-      room_id: response.room_id || Date.now(),
-      room_name: response.room_name || name || 'New chat',
-      created_at: response.created_at || new Date().toISOString(),
-    };
+    this.writeRooms(userId, [room, ...this.readRooms(userId)]);
+    return { room_id: room.room_id, room_name: room.room_name, created_at: now };
   }
 
   async getMessages(roomId: string): Promise<MessagesResponse> {
-    const url = `${API_BASE_URL}/api/rooms/${roomId}/messages`;
-
-    try {
-      const response = await this.fetchWithErrorHandling<any>(url);
-      const pairs = response.data && Array.isArray(response.data) ? response.data : [];
-
-      const messages: Message[] = [];
-      pairs.forEach((pair: any, index: number) => {
-        if (pair.user?.text) {
-          messages.push({
-            id: `user-${roomId}-${index}`,
-            room_id: roomId,
-            content: pair.user.text,
-            role: 'user',
-            created_at: new Date(
-              Date.now() - (pairs.length - index) * 1000
-            ).toISOString(),
-          });
-        }
-
-        if (pair.bot?.text) {
-          messages.push({
-            id: `bot-${roomId}-${index}`,
-            room_id: roomId,
-            content: pair.bot.text,
-            role: 'assistant',
-            created_at: new Date(
-              Date.now() - (pairs.length - index - 0.5) * 1000
-            ).toISOString(),
-            image: pair.bot.image,
-            document: pair.bot.document,
-            excel: pair.bot.excel,
-          });
-        }
-      });
-
-      messages.sort(
-        (a, b) =>
-          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-      );
-
-      return { messages };
-    } catch (error) {
-      console.error('Failed to fetch messages:', error);
-      return { messages: [] };
-    }
+    // Stored replies are always shown fully typed when a room is reopened.
+    const messages = this.readMessages(roomId).map((msg) => ({ ...msg, animate: false }));
+    return { messages };
   }
 
-  async sendMessageToBot(
-    roomId: string,
-    message: string
-  ): Promise<MessagePairResponse> {
-    const userId = this.getUserId();
-    const url = `${API_BASE_URL}/api/rooms/${roomId}/messages/bot`;
-    const body = {
-      user_prompt: message,
-      user_id: userId,
+  async sendMessageToBot(roomId: string, message: string): Promise<MessagePairResponse> {
+    const scenario = findScenarioByQuestion(message);
+    const now = Date.now();
+
+    await wait(BOT_DELAY_MS.min + Math.random() * (BOT_DELAY_MS.max - BOT_DELAY_MS.min));
+
+    const bot = scenario
+      ? {
+          text: scenario.answer,
+          scenarioId: scenario.id,
+          sources: scenario.sources,
+          sourceNote: scenario.sourceNote,
+          chart: scenario.chart,
+          excel: scenario.attachment?.type === 'excel' ? scenario.attachment.href : undefined,
+          document: scenario.attachment?.type === 'document' ? scenario.attachment.href : undefined,
+          attachmentLabel: scenario.attachment?.label,
+        }
+      : { text: DEMO_FALLBACK_ANSWER };
+
+    const userMessage: Message = {
+      id: `user-${now}`,
+      room_id: roomId,
+      content: message,
+      role: 'user',
+      created_at: new Date(now).toISOString(),
+      scenarioId: scenario?.id,
+    };
+    const botMessage: Message = {
+      id: `bot-${now}`,
+      room_id: roomId,
+      content: bot.text,
+      role: 'assistant',
+      created_at: new Date().toISOString(),
+      ...bot,
     };
 
-    try {
-      const response = await this.fetchWithErrorHandling<any>(url, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+    this.writeMessages(roomId, [...this.readMessages(roomId), userMessage, botMessage]);
+    this.touchRoom(roomId);
 
-      const botPayload = response.data ?? response.bot ?? {};
-      const botText =
-        botPayload?.text ||
-        response.response ||
-        response.message ||
-        'No response received';
-      const botImage =
-        botPayload?.image ||
-        botPayload?.image_url ||
-        response.image ||
-        response.image_url;
-      const botDocument =
-        botPayload?.document ||
-        botPayload?.document_url ||
-        response.document ||
-        response.document_url;
-      const botExcel =
-        botPayload?.excel ||
-        botPayload?.excel_url ||
-        response.excel ||
-        response.excel_url;
+    return { user: { text: message }, bot };
+  }
 
-      return {
-        user: { text: message },
-        bot: {
-          text: botText,
-          image: botImage,
-          document: botDocument,
-          excel: botExcel,
-        },
-        response: response.response || response.message,
-      };
-    } catch (error) {
-      console.error('Failed to send message to bot:', error);
-      return {
-        user: { text: message },
-        bot: {
-          text:
-            error instanceof Error
-              ? error.message
-              : 'Unknown error occurred while contacting the bot',
-        },
-      };
-    }
+  /** Demo-only: empties a conversation so every scenario can be tried again. */
+  async clearMessages(roomId: string): Promise<void> {
+    this.writeMessages(roomId, []);
+    this.touchRoom(roomId);
   }
 
   async testConnection(): Promise<boolean> {
-    try {
-      const userId = this.getUserId();
-      await this.fetchWithErrorHandling(`${API_BASE_URL}/api/${userId}/rooms`);
-      return true;
-    } catch {
-      return false;
-    }
+    return true;
   }
 
+  /** Counts the visitor's own questions per day over the last 7 days. */
   async getWeeklyActivity(): Promise<WeeklyActivity[]> {
+    let userId: number;
     try {
-      const response = await this.fetchWithErrorHandling<any>(
-        `${API_BASE_URL}/api/analytics/weekly_activity`
-      );
-      if (response.data && Array.isArray(response.data)) {
-        return response.data.map((item: any) => ({
-          day: item.day,
-          total: Number(item.total) || 0,
-        }));
-      }
-      return [];
-    } catch (error) {
-      console.error('Failed to fetch weekly activity:', error);
+      userId = this.getUserId();
+    } catch {
       return [];
     }
+
+    const days: WeeklyActivity[] = [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (let i = 6; i >= 0; i -= 1) {
+      const day = new Date(today);
+      day.setDate(today.getDate() - i);
+      days.push({ day: day.toISOString(), total: 0 });
+    }
+
+    this.readRooms(userId).forEach((room) => {
+      this.readMessages(String(room.room_id))
+        .filter((msg) => msg.role === 'user')
+        .forEach((msg) => {
+          const created = new Date(msg.created_at);
+          created.setHours(0, 0, 0, 0);
+          const bucket = days.find((d) => new Date(d.day).getTime() === created.getTime());
+          if (bucket) bucket.total += 1;
+        });
+    });
+
+    return days;
   }
 }
 
