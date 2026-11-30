@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import DemoBadge from "@/components/DemoBadge";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
+  BookOpen,
   Bot,
   LineChart,
   ShieldCheck,
@@ -46,6 +47,7 @@ export default function SplashHome() {
             <Sparkles className="h-4 w-4 text-cyan-300" />
             <span>AI Reporting</span>
           </div>
+          <DemoBadge withNote className="justify-center lg:justify-start lg:ml-3" />
 
 
           <div className="space-y-4">
@@ -80,6 +82,14 @@ export default function SplashHome() {
             <Bot className="h-5 w-5 text-cyan-300" />
             <span>The chatbot is ready right after you log in.</span>
           </div>
+
+          <Link
+            href="/documents/"
+            className="inline-flex items-center justify-center gap-2 text-sm text-cyan-300 hover:text-white lg:justify-start"
+          >
+            <BookOpen className="h-4 w-4" />
+            Browse the knowledge base documents
+          </Link>
         </motion.div>
 
         <motion.div

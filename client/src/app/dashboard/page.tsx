@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import DemoBadge from '@/components/DemoBadge';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { Activity, Bot, Clock, Database, PanelRight, RefreshCcw } from 'lucide-react';
+import { Activity, BookOpen, Bot, Clock, Database, PanelRight, RefreshCcw } from 'lucide-react';
 import { apiService } from '@/services/api';
 import { Room, WeeklyActivity } from '@/types';
 import { authService } from '@/services/auth';
@@ -124,7 +124,7 @@ export default function DashboardPage() {
 
       <div className="max-w-6xl mx-auto px-6 py-16 relative z-10 space-y-8">
         <motion.div
-          className="flex items-center justify-between"
+          className="flex flex-wrap items-start justify-between gap-4"
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
         >
@@ -134,11 +134,19 @@ export default function DashboardPage() {
                 <Bot className="w-8 h-8 text-cyan-300" />
                 <h1 className="text-3xl font-semibold text-white">Dashboard</h1>
               </div>
-              <p className="text-sm text-slate-300 mt-1">Snapshot of data pulled from the chatbot API</p>
+              <p className="text-sm text-slate-300 mt-1">Snapshot of your demo chat activity (stored in this browser)</p>
+              <DemoBadge withNote className="mt-3" />
             </div>
           </div>
           <div className="flex items-center gap-3">
             <SignOutButton compact />
+            <Link
+              href="/documents/"
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-slate-100"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Documents</span>
+            </Link>
             <Link
               href="/chatbot"
               className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 hover:from-cyan-300 hover:to-indigo-600 transition-colors text-slate-900 font-medium shadow-lg shadow-cyan-500/25"
@@ -240,7 +248,7 @@ export default function DashboardPage() {
                 <h2 className="text-xl font-semibold text-white">Weekly activity</h2>
                 <p className="text-sm text-slate-300">Interactions over the last 7 days</p>
               </div>
-              <div className="text-xs font-medium text-slate-300">Live data</div>
+              <div className="text-xs font-medium text-slate-300">Questions asked in this browser</div>
             </div>
             {isActivityLoading ? (
               <div className="text-sm text-slate-300">Loading activity...</div>
