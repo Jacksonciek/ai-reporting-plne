@@ -5,14 +5,12 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlertCircle, ArrowLeft, CheckCircle2, LogIn, LogOut, ShieldCheck, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { adminAuth } from "@/services/admin";
+import { adminAuth, DEMO_ADMIN_USERNAME } from "@/services/admin";
+import DemoBadge from "@/components/DemoBadge";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const defaultAdminUsername = process.env.NEXT_PUBLIC_ADMIN_USERNAME || "";
-  const defaultAdminPassword = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "";
-  const [username, setUsername] = useState(defaultAdminUsername);
-  const [password, setPassword] = useState(defaultAdminPassword);
+  const [username, setUsername] = useState(DEMO_ADMIN_USERNAME);
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
   const [feedback, setFeedback] = useState("");
   const [loading, setLoading] = useState(false);
@@ -30,7 +28,7 @@ export default function AdminLoginPage() {
     setFeedback("");
     setLoading(true);
     try {
-      await adminAuth.login(username, password);
+      await adminAuth.login(username);
       setIsAuthenticated(true);
       setAdminUser(adminAuth.getUser());
       setStatus("success");
@@ -70,6 +68,7 @@ export default function AdminLoginPage() {
             <p className="text-slate-300 text-sm">
               Restricted area to manage transactions and OCR documents. Regular users cannot self-register as admin.
             </p>
+            <DemoBadge withNote />
           </div>
 
           <Link
@@ -163,11 +162,11 @@ export default function AdminLoginPage() {
               <label className="text-sm text-slate-200">Admin password</label>
               <input
                 type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-300/30"
-                placeholder="********"
-                required
+                value=""
+                disabled
+                aria-disabled="true"
+                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-slate-500 cursor-not-allowed opacity-70"
+                placeholder="Not needed in demo mode"
               />
             </div>
 
@@ -177,7 +176,7 @@ export default function AdminLoginPage() {
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-5 py-3 text-slate-900 font-semibold shadow-lg shadow-cyan-500/30 transition hover:scale-[1.01] disabled:opacity-60"
             >
               <LogIn className="w-4 h-4" />
-              {loading ? "Processing..." : "Admin Login"}
+              {loading ? "Processing..." : "Sign in as Demo Admin"}
             </button>
 
             <AnimatePresence>
@@ -204,7 +203,7 @@ export default function AdminLoginPage() {
 
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <ShieldCheck className="w-4 h-4 text-cyan-300" />
-              <span>Use the admin credentials provided by your team.</span>
+              <span>Demo admin: no password. Data changes are stored only in this browser.</span>
             </div>
           </motion.form>
         )}

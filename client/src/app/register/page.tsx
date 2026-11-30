@@ -1,23 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, ListChecks, Lock, UserPlus2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Info, KeyRound, UserPlus2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { authService } from '@/services/auth';
+import DemoBadge from '@/components/DemoBadge';
 
-const passwordChecks = [
-  { label: 'At least 8 characters', test: (value: string) => value.length >= 8 },
-  { label: 'Max 20 characters', test: (value: string) => value.length <= 20 },
-  { label: 'At least one symbol', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
-  { label: 'Includes a number', test: (value: string) => /\d/.test(value) },
-  { label: 'At least one uppercase letter', test: (value: string) => /[A-Z]/.test(value) },
-];
-
+// Demo: registration creates a local demo profile (name only) in this browser.
+// The original page posted username + password to /api/auth/register.
 export default function RegisterPage() {
   const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [feedback, setFeedback] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -29,21 +23,11 @@ export default function RegisterPage() {
     }
   }, [router]);
 
-  const passwordScore = useMemo(() => {
-    return passwordChecks.filter((rule) => rule.test(password)).length;
-  }, [password]);
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setStatus('idle');
     setFeedback('');
 
-    const isValid = passwordChecks.every((rule) => rule.test(password));
-    if (!isValid) {
-      setStatus('error');
-      setFeedback('Password does not meet the security requirements.');
-      return;
-    }
     if (!username.trim()) {
       setStatus('error');
       setFeedback('Username is required.');
@@ -52,9 +36,9 @@ export default function RegisterPage() {
 
     try {
       setIsLoading(true);
-      const result = await authService.register(username.trim(), password);
+      const result = await authService.register(username.trim());
       setStatus('success');
-      setFeedback(result.message || 'Registration successful! Redirecting to dashboard...');
+      setFeedback(result.message || 'Demo account ready. Redirecting to dashboard...');
       setTimeout(() => router.replace('/dashboard'), 500);
     } catch (error) {
       setStatus('error');
@@ -78,8 +62,9 @@ export default function RegisterPage() {
             <div>
               <p className="text-sm uppercase tracking-[0.3em] text-cyan-200">Create Account</p>
               <h1 className="mt-2 text-3xl font-semibold text-white">Register an Account</h1>
-              <p className="text-sm text-slate-300">
-                This registration instantly creates your account and logs you into the app.
+              <DemoBadge className="mt-3" />
+              <p className="mt-3 text-sm text-slate-300">
+                In demo mode you only choose a display name. No password is stored and nothing is sent to a server.
               </p>
             </div>
 
@@ -94,62 +79,28 @@ export default function RegisterPage() {
 
           <form className="flex-1 space-y-6" onSubmit={handleSubmit}>
             <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-6 shadow-lg shadow-cyan-500/15 space-y-5 backdrop-blur">
-              <label className="space-y-2">
+              <label className="space-y-2 block">
                 <span className="text-sm font-medium text-slate-200">Username</span>
                 <div className="relative">
                   <UserPlus2 className="absolute left-3 top-3 h-5 w-5 text-cyan-300" />
                   <input
                     type="text"
                     className="w-full rounded-2xl border border-white/10 bg-white/5 px-11 py-3 text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
-                    placeholder="choose a username"
+                    placeholder="choose a display name"
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
+                    maxLength={40}
                     required
                   />
                 </div>
               </label>
 
-              <label className="space-y-2">
-                <span className="text-sm font-medium text-slate-200">Password</span>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-5 w-5 text-cyan-300" />
-                  <input
-                    type="password"
-                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-11 py-3 text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
-                    placeholder="********"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                  />
-                </div>
-              </label>
-
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <div className="flex items-center gap-3 text-sm font-medium text-slate-200">
-                  <ListChecks className="h-5 w-5 text-cyan-300" />
-                  <span>Checklist password</span>
-                </div>
-                <div className="mt-4 space-y-2 text-sm text-slate-300">
-                  {passwordChecks.map((rule) => {
-                    const passed = rule.test(password);
-                    return (
-                      <div className="flex items-center gap-3" key={rule.label}>
-                        <div
-                          className={`h-2 w-2 rounded-full ${
-                            passed ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]' : 'bg-slate-600'
-                          }`}
-                        />
-                        <span className={passed ? 'text-slate-100 font-medium' : undefined}>{rule.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="mt-4 h-2 w-full rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-emerald-400 transition-all duration-300"
-                    style={{ width: `${(passwordScore / passwordChecks.length) * 100}%` }}
-                  />
-                </div>
+              <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
+                <Info className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" />
+                <p>
+                  The full version enforces a password policy (8–20 characters, a number, a symbol and an
+                  uppercase letter) and stores a hashed password in the backend.
+                </p>
               </div>
 
               <button
@@ -158,7 +109,7 @@ export default function RegisterPage() {
                 disabled={isLoading}
               >
                 <KeyRound className="h-5 w-5" />
-                {isLoading ? 'Processing...' : 'Create & Sign in'}
+                {isLoading ? 'Processing...' : 'Create demo account'}
               </button>
             </div>
 
@@ -187,11 +138,6 @@ export default function RegisterPage() {
             </div>
           </form>
         </motion.div>
-
-        <div className="mt-8 flex items-center gap-3 text-sm text-slate-300">
-          <KeyRound className="h-4 w-4 text-cyan-300" />
-          <p>Password validation is prepared so it can plug into your AI Reporting authentication later.</p>
-        </div>
       </div>
     </div>
   );
