@@ -1,0 +1,21 @@
+{
+  "_readme": "Dokumen knowledge base yang disediakan di folder public/docs. 'id' dipakai sebagai referensi 'document' di demo-scenarios.json.",
+  "documents": [
+    {
+      "id": "laporan_pembukuan_dummy_1.pdf",
+      "title": "Laporan Pembukuan & Transaksi (versi 1)",
+      "file": "/docs/laporan_pembukuan_dummy_1.pdf",
+      "pages": 1,
+      "period": "03 Jan 2025 - 16 Jan 2025",
+      "description": "Laporan pembukuan transaksi penjualan produk energi PT PLN Energi Nusantara (data dummy). Dataset utama chatbot demo."
+    },
+    {
+      "id": "laporan_pembukuan_dummy.pdf",
+      "title": "Laporan Pembukuan & Transaksi (versi 2)",
+      "file": "/docs/laporan_pembukuan_dummy.pdf",
+      "pages": 1,
+      "period": "03 Jan 2025 - 16 Jan 2025",
+      "description": "Varian laporan yang sama dengan satu baris berbeda (Inverter Hybrid 10kW). Dipakai sebagai contoh dokumen OCR di admin console."
+    }
+  ]
+}

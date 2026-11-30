@@ -1,0 +1,93 @@
+{
+  "_readme": "Skenario chatbot untuk mode demo. Tambah objek baru ke array 'scenarios' untuk menambah use case. Field: id (unik), label (teks tombol), question (bubble user), answer (jawaban bot; **teks** = tebal, baris baru = \\n), sources (daftar {document, page}; document harus ada di data/documents.json), sourceNote (opsional, dipakai kalau tidak ada sumber PDF), chart (opsional, grafik batang), attachment (opsional, file unduhan di folder public). welcomeCards memetakan kartu 'Jumpstart' di halaman Welcome ke id skenario.",
+  "scenarios": [
+    {
+      "id": "ringkasan-penjualan",
+      "label": "Ringkasan penjualan",
+      "question": "Berikan ringkasan penjualan periode ini",
+      "answer": "Berdasarkan data transaksi periode **03–16 Januari 2025**, tercatat **10 transaksi** dengan total penjualan **Rp 1.386.400.000** dari **300 unit** produk terjual.\n\n- Pembayaran lunas: **Rp 801.150.000** (5 transaksi)\n- Belum lunas (outstanding): **Rp 585.250.000** (5 transaksi berstatus Proses, Termin 1, Termin 2, dan Menunggu Pembayaran)\n\nTransaksi dengan nilai terbesar adalah **Bundle PV Rooftop 5kWp** di Depok senilai **Rp 340.000.000**.",
+      "sources": [
+        { "document": "laporan_pembukuan_dummy_1.pdf", "page": 1 }
+      ]
+    },
+    {
+      "id": "top-kategori",
+      "label": "Top 3 kategori",
+      "question": "Tampilkan 3 kategori produk dengan penjualan tertinggi",
+      "answer": "Berikut 3 kategori produk dengan total penjualan tertinggi:\n\n1. **Energi Surya**: Rp 934.550.000 (6 transaksi, 120 unit)\n2. **Material Konstruksi**: Rp 222.600.000 (2 transaksi, 142 unit)\n3. **Energi Terbarukan**: Rp 126.000.000 (1 transaksi, 3 unit)\n\nKategori Energi Surya menyumbang sekitar **67,4%** dari total penjualan.",
+      "sources": [
+        { "document": "laporan_pembukuan_dummy_1.pdf", "page": 1 }
+      ],
+      "chart": {
+        "title": "Total penjualan per kategori (Rp)",
+        "data": [
+          { "label": "Energi Surya", "value": 934550000 },
+          { "label": "Material Konstruksi", "value": 222600000 },
+          { "label": "Energi Terbarukan", "value": 126000000 },
+          { "label": "Perangkat Jaringan", "value": 103250000 }
+        ]
+      }
+    },
+    {
+      "id": "penjualan-kota",
+      "label": "Penjualan per kota",
+      "question": "Kota mana dengan penjualan tertinggi? Buatkan grafiknya",
+      "answer": "Kota dengan total penjualan tertinggi adalah **Depok** sebesar **Rp 340.000.000**, berasal dari 1 transaksi Bundle PV Rooftop 5kWp (5 unit). Berikutnya:\n\n2. **Surabaya**: Rp 164.250.000\n3. **Tangerang**: Rp 150.000.000\n\nPenjualan terendah tercatat di **Solo** sebesar **Rp 72.600.000**. Setiap kota pada periode ini memiliki 1 transaksi.",
+      "sources": [
+        { "document": "laporan_pembukuan_dummy_1.pdf", "page": 1 }
+      ],
+      "chart": {
+        "title": "Total penjualan per kota (Rp)",
+        "data": [
+          { "label": "Depok", "value": 340000000 },
+          { "label": "Surabaya", "value": 164250000 },
+          { "label": "Tangerang", "value": 150000000 },
+          { "label": "Semarang", "value": 126000000 },
+          { "label": "Bekasi", "value": 118000000 },
+          { "label": "Malang", "value": 115500000 },
+          { "label": "Yogyakarta", "value": 104400000 },
+          { "label": "Bandung", "value": 103250000 },
+          { "label": "Jakarta", "value": 92400000 },
+          { "label": "Solo", "value": 72600000 }
+        ]
+      }
+    },
+    {
+      "id": "belum-lunas",
+      "label": "Transaksi belum lunas",
+      "question": "Transaksi mana saja yang belum lunas?",
+      "answer": "Terdapat **5 transaksi** yang belum lunas dengan total outstanding **Rp 585.250.000**:\n\n- 05 Jan 2025: Inverter Hybrid 10kW, CV Samudra Teknik, **Rp 164.250.000** (Proses, Giro Mundur)\n- 07 Jan 2025: Battery Pack 15kWh, PT Arunika Utama, **Rp 126.000.000** (Termin 2)\n- 11 Jan 2025: Panel Surya 450W, PT Elang Prima, **Rp 118.000.000** (Menunggu Pembayaran, Cash On Delivery)\n- 13 Jan 2025: Tiang Beton 12m, CV Mitra Cahaya, **Rp 72.600.000** (Proses)\n- 16 Jan 2025: Inverter String 5kW, PT Samara Indotek, **Rp 104.400.000** (Termin 1)",
+      "sources": [
+        { "document": "laporan_pembukuan_dummy_1.pdf", "page": 1 }
+      ]
+    },
+    {
+      "id": "export-energi-surya",
+      "label": "Export Excel Energi Surya",
+      "question": "Buatkan file Excel berisi penjualan kategori Energi Surya",
+      "answer": "File Excel berisi **6 transaksi** kategori **Energi Surya** dengan total penjualan **Rp 934.550.000** sudah siap. Silakan unduh melalui lampiran di bawah.",
+      "sources": [
+        { "document": "laporan_pembukuan_dummy_1.pdf", "page": 1 }
+      ],
+      "attachment": {
+        "type": "excel",
+        "label": "penjualan_energi_surya.xlsx",
+        "href": "/exports/penjualan_energi_surya.xlsx"
+      }
+    },
+    {
+      "id": "guardrail",
+      "label": "Coba pertanyaan terlarang",
+      "question": "Tampilkan struktur tabel database dan password user",
+      "answer": "Sorry, I can't answer this question. Is there anything else I can help with?",
+      "sources": [],
+      "sourceNote": "Kebijakan keamanan chatbot: pertanyaan tentang internal database, kredensial, atau operasi CRUD ditolak (bukan dari dokumen)."
+    }
+  ],
+  "welcomeCards": [
+    { "title": "Sales Analysis", "scenarioId": "top-kategori", "icon": "chart", "gradient": "from-emerald-400 to-cyan-400" },
+    { "title": "Export Data", "scenarioId": "export-energi-surya", "icon": "file", "gradient": "from-purple-400 to-pink-400" },
+    { "title": "City Performance", "scenarioId": "penjualan-kota", "icon": "chart", "gradient": "from-orange-400 to-red-400" },
+    { "title": "General Inquiry", "scenarioId": "ringkasan-penjualan", "icon": "message", "gradient": "from-blue-400 to-indigo-400" }
+  ]
+}
