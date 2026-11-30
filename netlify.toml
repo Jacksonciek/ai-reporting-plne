@@ -1,0 +1,17 @@
+# Netlify config for the static demo (no backend, no API keys).
+[build]
+  base = "client"
+  command = "npm run build"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "20"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# Every route is pre-rendered to its own HTML file by `next build` (output: export).
+# This fallback only applies when no file matches the path (Netlify does not
+# force rewrites over existing files), so unknown paths land on the app shell.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
