@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
   Send,
   Bot,
@@ -8,19 +8,16 @@ import {
   Copy,
   Check,
   Sparkles,
-  Edit3,
+  RotateCcw,
+  BookOpen,
+  ShieldAlert,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-
-// Mock Message interface since we don't have access to the actual types
-interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  image?: string;
-  document?: string;
-  created_at: string;
-}
+import { Message } from "@/types";
+import { scenarios } from "@/lib/scenarios";
+import BarChart from "@/components/BarChart";
+import DemoBadge, { DEMO_NOTE } from "@/components/DemoBadge";
+import PdfViewerModal, { PdfTarget } from "@/components/PdfViewerModal";
 
 interface ChatInterfaceProps {
   roomId: string | null;
@@ -29,8 +26,75 @@ interface ChatInterfaceProps {
   onSendMessage: (message: string) => Promise<void>;
   isBotTyping: boolean;
   onNewChat: () => void;
-  onEditMessage: (messageId: string, updatedContent: string) => Promise<void>;
+  onResetConversation: () => Promise<void>;
+  onTypingDone: (messageId: string) => void;
 }
+
+type Segment = { text: string; bold: boolean };
+
+const parseBold = (text: string): Segment[] => {
+  const segments: Segment[] = [];
+  const regex = /\*\*([\s\S]*?)\*\*/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) segments.push({ text: text.slice(lastIndex, match.index), bold: false });
+    segments.push({ text: match[1], bold: true });
+    lastIndex = regex.lastIndex;
+  }
+  if (lastIndex < text.length) segments.push({ text: text.slice(lastIndex), bold: false });
+  return segments.length ? segments : [{ text, bold: false }];
+};
+
+const renderSegments = (segments: Segment[], visibleChars = Infinity) => {
+  const nodes: React.ReactNode[] = [];
+  let remaining = visibleChars;
+  segments.forEach((segment, index) => {
+    if (remaining <= 0) return;
+    const shown = segment.text.slice(0, remaining);
+    remaining -= shown.length;
+    nodes.push(segment.bold ? <strong key={index}>{shown}</strong> : <React.Fragment key={index}>{shown}</React.Fragment>);
+  });
+  return nodes;
+};
+
+/** Reveals a scripted answer gradually so it feels like a streamed LLM reply. */
+const TypewriterText: React.FC<{
+  text: string;
+  onProgress: () => void;
+  onDone: () => void;
+}> = ({ text, onProgress, onDone }) => {
+  const segments = useMemo(() => parseBold(text), [text]);
+  const total = useMemo(() => segments.reduce((sum, s) => sum + s.text.length, 0), [segments]);
+  const [visible, setVisible] = useState(0);
+  const doneRef = useRef(false);
+
+  useEffect(() => {
+    // Finish any answer in roughly 2–3 seconds regardless of its length.
+    const step = Math.max(2, Math.ceil(total / 130));
+    const timer = setInterval(() => {
+      setVisible((prev) => Math.min(prev + step, total));
+    }, 18);
+    return () => clearInterval(timer);
+  }, [total]);
+
+  useEffect(() => {
+    onProgress();
+    if (visible >= total && !doneRef.current) {
+      doneRef.current = true;
+      onDone();
+    }
+  }, [visible, total, onProgress, onDone]);
+
+  return (
+    <>
+      {renderSegments(segments, visible)}
+      {visible < total && (
+        <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-cyan-300/80" />
+      )}
+    </>
+  );
+};
 
 const EmptyState: React.FC = () => (
   <motion.div
@@ -66,7 +130,7 @@ const EmptyState: React.FC = () => (
         animate={{ opacity: 1 }}
         transition={{ delay: 0.4 }}
       >
-        Start a conversation by typing your message below
+        Pilih salah satu pertanyaan di bawah untuk melihat cara AI Reporting menjawab dari data laporan.
       </motion.p>
     </div>
   </motion.div>
@@ -79,6 +143,7 @@ const TypingIndicator: React.FC = () => (
     animate={{ opacity: 1, y: 0 }}
     exit={{ opacity: 0, y: -10 }}
     transition={{ duration: 0.3 }}
+    aria-label="Bot is typing"
   >
     <div className="w-8 h-8 rounded-full bg-cyan-500/20 backdrop-blur-md border border-cyan-300/40 flex items-center justify-center">
       <Bot className="w-4 h-4 text-cyan-200" />
@@ -112,29 +177,40 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onSendMessage,
   isBotTyping,
   onNewChat,
-  onEditMessage,
+  onResetConversation,
+  onTypingDone,
 }) => {
-  const [inputValue, setInputValue] = useState("");
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
-  const [isInputFocused, setIsInputFocused] = useState(false);
-  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [editingValue, setEditingValue] = useState("");
   const [copyNotification, setCopyNotification] = useState<string | null>(null);
+  const [pdfTarget, setPdfTarget] = useState<PdfTarget | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
   const copyNotificationTimeout = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+  const isRevealing = messages.some((msg) => msg.animate);
+  const isBusy = isBotTyping || isRevealing;
+
+  const usedScenarioIds = useMemo(
+    () =>
+      new Set(
+        messages
+          .filter((msg) => msg.role === "user" && msg.scenarioId)
+          .map((msg) => msg.scenarioId as string)
+      ),
+    [messages]
+  );
+  const availableScenarios = scenarios.filter((s) => !usedScenarioIds.has(s.id));
+
+  const scrollToBottom = useCallback((smooth = true) => {
+    messagesEndRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
+  }, []);
+
+  const followTyping = useCallback(() => scrollToBottom(false), [scrollToBottom]);
 
   useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [roomId]);
+    scrollToBottom();
+  }, [messages, isBotTyping, scrollToBottom]);
 
   useEffect(() => {
     return () => {
@@ -144,29 +220,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     };
   }, []);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const handleSubmit = async (e?: React.FormEvent | React.KeyboardEvent) => {
-    e?.preventDefault();
-    if (!inputValue.trim() || isBotTyping) return;
-
-    const message = inputValue.trim();
-    setInputValue("");
-    await onSendMessage(message);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
-    }
-  };
-
   const copyToClipboard = async (text: string, messageId: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(text.replace(/\*\*/g, ""));
       setCopiedMessageId(messageId);
       setTimeout(() => setCopiedMessageId(null), 2000);
       if (copyNotificationTimeout.current) {
@@ -182,183 +238,116 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
   };
 
-  const startEditing = (message: Message) => {
-    if (isBotTyping || message.role !== "user") return;
-    setEditingMessageId(message.id);
-    setEditingValue(message.content);
+  const askScenario = async (question: string) => {
+    if (isBusy) return;
+    await onSendMessage(question);
   };
 
-  const cancelEditing = () => {
-    setEditingMessageId(null);
-    setEditingValue("");
-  };
+  const renderExtras = (message: Message) => (
+    <>
+      {message.chart && <BarChart chart={message.chart} />}
 
-  const handleEditSubmit = async () => {
-    if (!editingMessageId) return;
-    const trimmed = editingValue.trim();
-    if (!trimmed) return;
-    await onEditMessage(editingMessageId, trimmed);
-    cancelEditing();
-  };
+      {message.image && (
+        <motion.div
+          className="mt-3"
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          <img
+            src={message.image}
+            alt="Generated content"
+            className="max-w-full h-auto rounded-lg border border-white/10 shadow-xl backdrop-blur-sm"
+            style={{ maxHeight: "400px" }}
+          />
+        </motion.div>
+      )}
 
-  const formatContentWithBold = (text: string) => {
-    const result: React.ReactNode[] = [];
-    const regex = /\*\*([\s\S]*?)\*\*/g;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
+      {(message.excel || message.document) && (
+        <motion.div
+          className="mt-3 p-3 bg-slate-900/60 backdrop-blur-md rounded-lg border border-white/10"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          <div className="flex items-center space-x-3">
+            <FileText className={`w-5 h-5 ${message.excel ? "text-emerald-300" : "text-cyan-300"}`} />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-white">
+                {message.excel ? "Excel Document Attachment" : "Document Attachment"}
+              </p>
+              <p className="text-xs text-slate-400 truncate">
+                {message.attachmentLabel || "Click to download"}
+              </p>
+            </div>
+            <motion.a
+              href={message.excel || message.document}
+              download
+              className="p-2 bg-white/5 backdrop-blur-sm rounded-lg transition-all duration-200 hover:bg-white/10 border border-white/10 text-slate-100"
+              title="Download"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              <Download className={`w-4 h-4 ${message.excel ? "text-emerald-300" : "text-cyan-300"}`} />
+            </motion.a>
+          </div>
+        </motion.div>
+      )}
 
-    while ((match = regex.exec(text)) !== null) {
-      if (match.index > lastIndex) {
-        result.push(text.slice(lastIndex, match.index));
-      }
-
-      const boldText = match[1];
-      result.push(
-        <strong key={`bold-${match.index}-${boldText}`}>
-          {boldText}
-        </strong>
-      );
-
-      lastIndex = regex.lastIndex;
-    }
-
-    if (lastIndex < text.length) {
-      result.push(text.slice(lastIndex));
-    }
-
-    return result.length ? result : [text];
-  };
+      {(message.sources?.length || message.sourceNote) && (
+        <motion.div
+          className="mt-3 border-t border-white/10 pt-3 space-y-2"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          {message.sources?.map((source) => (
+            <div
+              key={`${source.document}-${source.page}`}
+              className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-cyan-300" />
+                Sumber: {source.document}, hal. {source.page}
+              </span>
+              <button
+                onClick={() => setPdfTarget(source)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-1 text-cyan-100 hover:bg-cyan-500/20 transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Lihat sumber
+              </button>
+            </div>
+          ))}
+          {message.sourceNote && (
+            <p className="inline-flex items-start gap-1.5 text-xs text-slate-400">
+              <ShieldAlert className="w-3.5 h-3.5 mt-0.5 text-amber-300 shrink-0" />
+              {message.sourceNote}
+            </p>
+          )}
+        </motion.div>
+      )}
+    </>
+  );
 
   const renderMessageContent = (message: Message) => {
-    const content = (
+    const typing = message.role === "assistant" && message.animate;
+    return (
       <div className="space-y-3">
-        <div className="prose prose-slate prose-invert max-w-none relative">
-          {editingMessageId === message.id && message.role === "user" ? (
-            <div className="space-y-3">
-              <textarea
-                value={editingValue}
-                onChange={(e) => setEditingValue(e.target.value)}
-                className="w-full bg-slate-900/70 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:ring-2 focus:ring-cyan-300/40"
-                rows={3}
-              />
-              <div className="flex space-x-2">
-                <motion.button
-                  onClick={handleEditSubmit}
-                  className="px-3 py-1.5 text-sm rounded-lg bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-900 hover:from-cyan-300 hover:to-indigo-600 transition-colors"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  disabled={isBotTyping}
-                >
-                  Regenerate
-                </motion.button>
-                <motion.button
-                  onClick={cancelEditing}
-                  className="px-3 py-1.5 text-sm rounded-lg bg-white/5 text-slate-100 border border-white/10 hover:bg-white/10 transition-colors"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  Cancel
-                </motion.button>
-              </div>
-            </div>
+        <div className="whitespace-pre-wrap leading-relaxed text-slate-100">
+          {typing ? (
+            <TypewriterText
+              text={message.content}
+              onProgress={followTyping}
+              onDone={() => onTypingDone(message.id)}
+            />
           ) : (
-            <div className="whitespace-pre-wrap leading-relaxed text-slate-100">
-              {formatContentWithBold(message.content)}
-            </div>
+            renderSegments(parseBold(message.content))
           )}
         </div>
-
-        {message.image && (
-          <motion.div
-            className="mt-3"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.3 }}
-          >
-            <img
-              src={message.image}
-              alt="Generated content"
-              className="max-w-full h-auto rounded-lg border border-white/10 shadow-xl backdrop-blur-sm"
-              style={{ maxHeight: "400px" }}
-            />
-          </motion.div>
-        )}
-
-        {message.excel ? (
-          <motion.div
-            className="mt-3 p-3 bg-slate-900/60 backdrop-blur-md rounded-lg border border-white/10"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <div className="flex items-center space-x-3">
-              <FileText className="w-5 h-5 text-emerald-300" />
-              <div className="flex-1">
-                <p className="text-sm font-medium text-white">
-                  Excel Document Attachment
-                </p>
-                <p className="text-xs text-slate-400">Click to view or download</p>
-              </div>
-              <motion.a
-                href={message.excel}
-                download
-                className="p-2 bg-white/5 backdrop-blur-sm rounded-lg transition-all duration-200 hover:bg-white/10 border border-white/10 text-slate-100"
-                target="_blank"
-                rel="noopener noreferrer"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Download className="w-4 h-4 text-emerald-300" />
-              </motion.a>
-            </div>
-          </motion.div>
-        ) : (
-          message.document && (
-            <motion.div
-              className="mt-3 p-3 bg-slate-900/60 backdrop-blur-md rounded-lg border border-white/10"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-            >
-              <div className="flex items-center space-x-3">
-                <FileText className="w-5 h-5 text-cyan-300" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-white">
-                    Document Attachment
-                  </p>
-                  <p className="text-xs text-slate-400">Click to download</p>
-                </div>
-                <motion.a
-                  href={message.document}
-                  download
-                  className="p-2 bg-white/5 backdrop-blur-sm rounded-lg transition-all duration-200 hover:bg-white/10 border border-white/10 text-slate-100"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                >
-                  <Download className="w-4 h-4 text-cyan-300" />
-                </motion.a>
-              </div>
-            </motion.div>
-          )
-        )}
+        {!typing && renderExtras(message)}
       </div>
     );
-
-    if (message.role === "assistant") {
-      return (
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-        >
-          {content}
-        </motion.div>
-      );
-    }
-
-    return content;
   };
 
   return (
@@ -387,6 +376,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         )}
       </AnimatePresence>
 
+      <PdfViewerModal target={pdfTarget} onClose={() => setPdfTarget(null)} />
+
       <div
         className={`
       flex flex-col h-screen transition-all duration-300 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800
@@ -409,7 +400,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
             <motion.div
               whileHover={{ rotate: 15, scale: 1.1 }}
@@ -420,20 +411,36 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             <span className="font-medium text-slate-100">
               {roomId ? "AI Assistant" : "New Conversation"}
             </span>
+            <DemoBadge />
           </div>
           <AnimatePresence>
             {messages.length > 0 && (
-              <motion.button
-                onClick={onNewChat}
-                className="px-4 py-2 text-sm bg-white/5 backdrop-blur-sm rounded-lg border border-white/10 hover:border-cyan-300/50 transition-all duration-200 text-slate-100 hover:bg-white/10 shadow-sm"
+              <motion.div
+                className="flex items-center gap-2"
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.8 }}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
               >
-                New chat
-              </motion.button>
+                <motion.button
+                  onClick={onResetConversation}
+                  disabled={isBusy}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-white/5 backdrop-blur-sm rounded-lg border border-white/10 hover:border-amber-300/50 transition-all duration-200 text-slate-100 hover:bg-white/10 shadow-sm disabled:opacity-50"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Reset percakapan
+                </motion.button>
+                <motion.button
+                  onClick={onNewChat}
+                  disabled={isBusy}
+                  className="px-4 py-2 text-sm bg-white/5 backdrop-blur-sm rounded-lg border border-white/10 hover:border-cyan-300/50 transition-all duration-200 text-slate-100 hover:bg-white/10 shadow-sm disabled:opacity-50"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  New chat
+                </motion.button>
+              </motion.div>
             )}
           </AnimatePresence>
         </div>
@@ -446,7 +453,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-track-slate-900 scrollbar-thumb-slate-600">
           <div className="max-w-4xl mx-auto p-4 space-y-6">
             <AnimatePresence>
-              {messages.map((message, index) => (
+              {messages.map((message) => (
                 <motion.div
                   key={message.id}
                   className={`flex items-start space-x-3 group ${
@@ -456,7 +463,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   }`}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: index * 0.1 }}
+                  transition={{ duration: 0.4 }}
                 >
                   <motion.div
                     className={`
@@ -477,7 +484,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     )}
                   </motion.div>
 
-                  <motion.div
+                  <div
                     className={`
                       max-w-3xl backdrop-blur-md rounded-2xl p-4 relative group/message
                       ${
@@ -486,8 +493,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           : "bg-slate-900/70 border border-white/10 shadow-sm text-slate-100"
                       }
                     `}
-                    whileHover={{ scale: 1.01 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 20 }}
                   >
                     {renderMessageContent(message)}
 
@@ -501,46 +506,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.95 }}
                         >
-                          <AnimatePresence mode="wait">
-                            {copiedMessageId === message.id ? (
-                              <motion.div
-                                key="check"
-                                initial={{ scale: 0, rotate: -180 }}
-                                animate={{ scale: 1, rotate: 0 }}
-                                exit={{ scale: 0, rotate: 180 }}
-                                transition={{ duration: 0.2 }}
-                              >
-                                <Check className="w-4 h-4 text-green-500" />
-                              </motion.div>
-                            ) : (
-                              <motion.div
-                                key="copy"
-                                initial={{ scale: 0 }}
-                                animate={{ scale: 1 }}
-                                exit={{ scale: 0 }}
-                                transition={{ duration: 0.2 }}
-                              >
-                                <Copy className="w-4 h-4 text-white" />
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
+                          {copiedMessageId === message.id ? (
+                            <Check className="w-4 h-4 text-green-500" />
+                          ) : (
+                            <Copy className="w-4 h-4 text-white" />
+                          )}
                         </motion.button>
-                        {message.role === "user" && (
-                          <motion.button
-                            onClick={() => startEditing(message)}
-                            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-100 border border-white/10 shadow-sm"
-                            title="Edit & regenerate"
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
-                            disabled={isBotTyping}
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </motion.button>
-                        )}
                       </div>
                     </div>
-
-                  </motion.div>
+                  </div>
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -554,63 +528,71 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         </div>
       )}
 
-      {/* Input Area */}
+      {/* Input Area — demo: scripted questions instead of free text */}
       <motion.div
         className="border-t border-white/10 backdrop-blur-md bg-slate-900/70 p-4 relative z-10 shadow-sm"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 0.2 }}
       >
-        <motion.form
-          onSubmit={handleSubmit}
-          className="max-w-4xl mx-auto flex flex-col gap-3 sm:flex-row sm:items-end"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-        >
-          <motion.textarea
-            ref={inputRef}
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            onFocus={() => setIsInputFocused(true)}
-            onBlur={() => setIsInputFocused(false)}
-            placeholder={
-              roomId ? "Type your message..." : "Start a new conversation..."
-            }
-            rows={1}
-            className={`
-              w-full resize-none rounded-2xl border bg-slate-900/70 backdrop-blur-md p-4 text-white placeholder-slate-500 transition-all duration-300 focus:outline-none focus:ring-2
-              ${
-                isInputFocused
-                  ? "border-cyan-400/60 focus:ring-cyan-300/40 bg-cyan-950/40"
-                  : "border-white/10 hover:border-cyan-300/40"
-              }
-            `}
-            disabled={isBotTyping}
-            style={{ minHeight: "56px", maxHeight: "200px" }}
-            whileFocus={{ scale: 1.005 }}
-          />
+        <div className="max-w-4xl mx-auto space-y-3">
+          <div className="flex flex-wrap items-center gap-2" aria-label="Pilihan pertanyaan demo">
+            {availableScenarios.length > 0 ? (
+              <>
+                <span className="text-xs uppercase tracking-[0.15em] text-slate-400 mr-1">
+                  {messages.length ? "Tanya lagi:" : "Pilih pertanyaan:"}
+                </span>
+                {availableScenarios.map((scenario) => (
+                  <motion.button
+                    key={scenario.id}
+                    onClick={() => askScenario(scenario.question)}
+                    disabled={isBusy}
+                    title={scenario.question}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-500/10 px-3 py-1.5 text-sm text-cyan-50 hover:bg-cyan-500/20 hover:border-cyan-300/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    whileHover={{ scale: isBusy ? 1 : 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                    {scenario.label}
+                  </motion.button>
+                ))}
+              </>
+            ) : (
+              <span className="text-sm text-slate-300">
+                Semua skenario demo sudah dicoba. Klik{" "}
+                <button
+                  onClick={onResetConversation}
+                  disabled={isBusy}
+                  className="font-semibold text-cyan-300 hover:text-white underline-offset-2 hover:underline"
+                >
+                  Reset percakapan
+                </button>{" "}
+                untuk mengulang.
+              </span>
+            )}
+          </div>
 
-          <motion.button
-            type="submit"
-            disabled={!inputValue.trim() || isBotTyping}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 to-indigo-500 px-6 py-3 text-slate-900 font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:from-cyan-300 hover:to-indigo-600 shadow-lg shadow-cyan-500/20"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-          >
-            <Send className="w-5 h-5" />
-            <span>Send</span>
-          </motion.button>
-        </motion.form>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <textarea
+              disabled
+              aria-disabled="true"
+              placeholder="Demo mode: pilih salah satu pertanyaan di atas"
+              rows={1}
+              className="w-full resize-none rounded-2xl border border-white/10 bg-slate-900/50 p-4 text-white placeholder-slate-500 cursor-not-allowed"
+              style={{ minHeight: "56px", maxHeight: "200px" }}
+            />
+            <button
+              type="button"
+              disabled
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 to-indigo-500 px-6 py-3 text-slate-900 font-semibold opacity-40 cursor-not-allowed shadow-lg shadow-cyan-500/20"
+            >
+              <Send className="w-5 h-5" />
+              <span>Send</span>
+            </button>
+          </div>
+        </div>
 
-        <motion.p
-          className="text-xs text-slate-300 text-center mt-3"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-        >
-          AI can make mistakes. Please verify important information.
-        </motion.p>
+        <p className="text-xs text-slate-400 text-center mt-3">{DEMO_NOTE}</p>
       </motion.div>
       </div>
     </>

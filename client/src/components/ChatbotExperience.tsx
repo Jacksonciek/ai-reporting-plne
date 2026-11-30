@@ -11,6 +11,7 @@ import Welcome from '@/components/Welcome';
 import { apiService } from '@/services/api';
 import { Message, Room } from '@/types';
 import { authService } from '@/services/auth';
+import { findScenarioByQuestion } from '@/lib/scenarios';
 
 const DEFAULT_ROOM_LABEL = 'New chat';
 
@@ -209,23 +210,16 @@ export default function ChatbotExperience({
     await sendMessageToExistingRoom(message);
   };
 
-  const handleEditMessage = async (messageId: string, newContent: string) => {
+  const handleResetConversation = async () => {
     if (!selectedRoomId) return;
-    const trimmed = newContent.trim();
-    if (!trimmed) return;
+    await apiService.clearMessages(selectedRoomId);
+    setMessages([]);
+  };
 
-    setMessages((prev) => {
-      const index = prev.findIndex((msg) => msg.id === messageId);
-      if (index === -1) return prev;
-      const updatedMessage = {
-        ...prev[index],
-        content: trimmed,
-        created_at: new Date().toISOString(),
-      };
-      return [...prev.slice(0, index), updatedMessage];
-    });
-
-    await sendMessageToExistingRoom(trimmed, { skipUserMessage: true });
+  const handleTypingDone = (messageId: string) => {
+    setMessages((prev) =>
+      prev.map((msg) => (msg.id === messageId ? { ...msg, animate: false } : msg))
+    );
   };
 
   const handleFirstMessage = async (message: string) => {
@@ -244,6 +238,7 @@ export default function ChatbotExperience({
         content: message,
         role: 'user',
         created_at: new Date().toISOString(),
+        scenarioId: findScenarioByQuestion(message)?.id,
       };
 
       setMessages([userMessage]);
@@ -280,6 +275,12 @@ export default function ChatbotExperience({
           image: messagePair.bot?.image,
           document: messagePair.bot?.document,
           excel: messagePair.bot?.excel,
+          scenarioId: messagePair.bot?.scenarioId,
+          sources: messagePair.bot?.sources,
+          sourceNote: messagePair.bot?.sourceNote,
+          chart: messagePair.bot?.chart,
+          attachmentLabel: messagePair.bot?.attachmentLabel,
+          animate: true,
         };
 
         setMessages([userMessage, realBotMessage]);
@@ -308,8 +309,7 @@ export default function ChatbotExperience({
   };
 
   const sendMessageToExistingRoom = async (
-    message: string,
-    options: { skipUserMessage?: boolean } = {}
+    message: string
   ) => {
     if (!selectedRoomId) return;
 
@@ -318,13 +318,14 @@ export default function ChatbotExperience({
     try {
       setIsBotTyping(true);
 
-      if (!options.skipUserMessage) {
+      {
         const userMessage: Message = {
           id: `user-${Date.now()}`,
           room_id: roomId,
           content: message,
           role: 'user',
           created_at: new Date().toISOString(),
+          scenarioId: findScenarioByQuestion(message)?.id,
         };
 
         setMessages(prev => [...prev, userMessage]);
@@ -344,6 +345,12 @@ export default function ChatbotExperience({
           image: messagePair.bot?.image,
           document: messagePair.bot?.document,
           excel: messagePair.bot?.excel,
+          scenarioId: messagePair.bot?.scenarioId,
+          sources: messagePair.bot?.sources,
+          sourceNote: messagePair.bot?.sourceNote,
+          chart: messagePair.bot?.chart,
+          attachmentLabel: messagePair.bot?.attachmentLabel,
+          animate: true,
         };
 
         setMessages(prev => [...prev, realBotMessage]);
@@ -571,7 +578,8 @@ export default function ChatbotExperience({
                     onSendMessage={handleSendMessage}
                     isBotTyping={isBotTyping}
                     onNewChat={handleNewChat}
-                    onEditMessage={handleEditMessage}
+                    onResetConversation={handleResetConversation}
+                    onTypingDone={handleTypingDone}
                   />
                 </motion.div>
               )}
