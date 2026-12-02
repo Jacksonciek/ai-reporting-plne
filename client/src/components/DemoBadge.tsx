@@ -2,7 +2,7 @@ import React from "react";
 import { FlaskConical } from "lucide-react";
 
 export const DEMO_NOTE =
-  "Versi demo dengan skenario yang sudah disiapkan. Versi aslinya memakai OpenAI API (GPT-4o) dan backend Flask.";
+  "Demo version with prepared scenarios. The original version uses the OpenAI API (GPT-4o) and a Flask backend.";
 
 export default function DemoBadge({
   withNote = false,

@@ -4,8 +4,8 @@ import { formatRupiah } from "@/lib/scenarios";
 
 // Replaces the matplotlib PNG the original backend generated and uploaded to Cloudinary.
 const compact = (value: number) => {
-  if (value >= 1_000_000_000) return `Rp ${(value / 1_000_000_000).toLocaleString("id-ID", { maximumFractionDigits: 2 })} M`;
-  if (value >= 1_000_000) return `Rp ${(value / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`;
+  if (value >= 1_000_000_000) return `Rp ${(value / 1_000_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })}B`;
+  if (value >= 1_000_000) return `Rp ${(value / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 1 })}M`;
   return formatRupiah(value);
 };
 

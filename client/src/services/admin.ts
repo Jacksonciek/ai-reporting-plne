@@ -17,7 +17,7 @@ const USER_KEY = 'ai-reporting-user';
 const TRANSACTIONS_KEY = 'transactions';
 const OCR_HISTORY_KEY = 'ocr-history';
 
-export const DEMO_ADMIN_USERNAME = 'admin-demo';
+export const DEMO_ADMIN_USERNAME = 'Jacksonciek-admin';
 
 export interface OcrSample {
   id: string;

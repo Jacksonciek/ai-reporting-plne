@@ -16,7 +16,7 @@ function DocumentsView() {
   const [activeId, setActiveId] = useState(initialDoc?.id);
   const [page, setPage] = useState(initialPage);
 
-  // Keep the viewer in sync when "Lihat sumber" links change the query string.
+  // Keep the viewer in sync when "View source" links change the query string.
   useEffect(() => {
     const doc = findDocument(params.get('doc') || '');
     if (doc) setActiveId(doc.id);
@@ -95,10 +95,10 @@ function DocumentsView() {
                       <div className="min-w-0 space-y-1">
                         <p className="text-sm font-semibold text-white">{doc.title}</p>
                         <p className="truncate text-xs text-slate-400">{doc.id}</p>
-                        {doc.period && <p className="text-xs text-slate-400">Periode: {doc.period}</p>}
+                        {doc.period && <p className="text-xs text-slate-400">Period: {doc.period}</p>}
                         {doc.description && <p className="text-xs text-slate-300">{doc.description}</p>}
                         <p className="text-[11px] text-slate-500">
-                          {doc.pages} hal. · dikutip oleh {citedBy(doc.id)} skenario chatbot
+                          {doc.pages} page(s) · cited by {citedBy(doc.id)} chatbot scenario(s)
                         </p>
                       </div>
                     </div>
@@ -117,7 +117,7 @@ function DocumentsView() {
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
                 <p className="text-sm text-slate-200">
-                  {active.id} · hal. {page}
+                  {active.id} · p. {page}
                 </p>
                 <a
                   href={documentUrl(active, page)}

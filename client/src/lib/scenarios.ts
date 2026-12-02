@@ -27,7 +27,7 @@ export const findDocument = (id: string) => documents.find((d) => d.id === id);
 /** URL that opens a PDF at a given page (supported by Chrome, Edge, Firefox and Safari viewers). */
 export const documentUrl = (doc: DemoDocument, page = 1) => `${doc.file}#page=${page}`;
 
-export const formatRupiah = (value: number) => `Rp ${value.toLocaleString('id-ID')}`;
+export const formatRupiah = (value: number) => `Rp ${value.toLocaleString('en-US')}`;
 
 export const DEMO_FALLBACK_ANSWER =
-  'Mode demo hanya menjawab pertanyaan yang sudah disiapkan. Silakan pilih salah satu pertanyaan yang tersedia.';
+  'Demo mode only answers prepared questions. Please pick one of the available questions.';

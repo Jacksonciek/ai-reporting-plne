@@ -5,7 +5,7 @@ import { rawStorage } from '@/lib/demoStore';
 const TOKEN_KEY = 'ai-reporting-token';
 const USER_KEY = 'ai-reporting-user';
 
-export const DEMO_USERNAME = 'demo-user';
+export const DEMO_USERNAME = 'Jacksonciek';
 
 export interface AuthUser {
   id: number;

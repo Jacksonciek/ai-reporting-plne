@@ -54,7 +54,7 @@ export default function PdfViewerModal({
                     {doc?.title || target.document}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {target.document} · hal. {target.page}
+                    {target.document} · p. {target.page}
                   </p>
                 </div>
               </div>
@@ -65,7 +65,7 @@ export default function PdfViewerModal({
                       href={`/documents/?doc=${encodeURIComponent(doc.id)}&page=${target.page}`}
                       className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-100 hover:bg-white/10"
                     >
-                      Semua dokumen
+                      All documents
                     </Link>
                     <a
                       href={documentUrl(doc, target.page)}
@@ -74,7 +74,7 @@ export default function PdfViewerModal({
                       className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-100 hover:bg-white/10"
                     >
                       <ExternalLink className="h-4 w-4" />
-                      Tab baru
+                      New tab
                     </a>
                   </>
                 )}
@@ -83,7 +83,7 @@ export default function PdfViewerModal({
                   className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-100 hover:bg-white/10"
                 >
                   <XCircle className="h-4 w-4" />
-                  Tutup
+                  Close
                 </button>
               </div>
             </div>
@@ -96,7 +96,7 @@ export default function PdfViewerModal({
               />
             ) : (
               <div className="flex flex-1 items-center justify-center text-sm text-slate-300">
-                Dokumen tidak ditemukan.
+                Document not found.
               </div>
             )}
           </motion.div>
