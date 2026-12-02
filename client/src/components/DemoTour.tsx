@@ -213,13 +213,31 @@ export default function DemoTour() {
         )}
       </AnimatePresence>
 
+      {/* The first step is a required, centered welcome: the page stays blocked until the visitor starts the tour. */}
+      <AnimatePresence>
+        {open && index === 0 && (
+          <motion.div
+            key="welcome-backdrop"
+            className="fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          />
+        )}
+      </AnimatePresence>
+
       <AnimatePresence mode="wait">
         {open && (
           <motion.div
             key={index}
             role="dialog"
             aria-label="Demo guide"
-            className="fixed inset-x-4 bottom-16 z-[80] mx-auto max-w-md rounded-3xl border border-white/15 bg-slate-900/95 p-5 text-slate-100 shadow-2xl shadow-cyan-500/20 backdrop-blur-xl sm:left-auto sm:right-6 sm:mx-0 sm:w-[28rem]"
+            aria-modal={index === 0 ? true : undefined}
+            className={`fixed z-[80] rounded-3xl border border-white/15 bg-slate-900/95 p-5 text-slate-100 shadow-2xl shadow-cyan-500/20 backdrop-blur-xl ${
+              index === 0
+                ? "inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-lg sm:p-7"
+                : "inset-x-4 bottom-16 mx-auto max-w-md sm:left-auto sm:right-6 sm:mx-0 sm:w-[28rem]"
+            }`}
             initial={{ opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.97 }}
@@ -232,9 +250,11 @@ export default function DemoTour() {
                 {step.role === "Admin" ? <Shield className="h-3 w-3" /> : <User className="h-3 w-3" />}
                 {step.role === "Overview" ? "Demo guide" : `${step.role} flow`}
               </span>
-              <button onClick={close} aria-label="Close guide" className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white">
-                <X className="h-4 w-4" />
-              </button>
+              {index > 0 && (
+                <button onClick={close} aria-label="Close guide" className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white">
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
 
             <h2 className="text-lg font-semibold text-white">{step.title}</h2>
@@ -256,11 +276,7 @@ export default function DemoTour() {
                 {index + 1} / {STEPS.length}
               </span>
               <div className="flex items-center gap-2">
-                {index === 0 ? (
-                  <button onClick={close} className="rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-white/10">
-                    Skip tour
-                  </button>
-                ) : (
+                {index > 0 && (
                   <button
                     onClick={() => goTo(index - 1)}
                     className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-white/10"
@@ -272,7 +288,7 @@ export default function DemoTour() {
                   onClick={() => (isLast ? close() : goTo(index + 1))}
                   className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-4 py-2 text-sm font-semibold text-slate-900 shadow-lg shadow-cyan-500/30 hover:opacity-90"
                 >
-                  {isLast ? "Finish" : "Next"} {!isLast && <ArrowRight className="h-4 w-4" />}
+                  {isLast ? "Finish" : index === 0 ? "Start the tour" : "Next"} {!isLast && <ArrowRight className="h-4 w-4" />}
                 </button>
               </div>
             </div>

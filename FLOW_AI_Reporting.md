@@ -17,7 +17,7 @@ The full product runs on the OpenAI API (GPT-4o) with an agent that routes quest
 
 ## Guided tour
 
-Every time the page loads, a step-by-step guide opens. Each **Next** moves to the right page and highlights the part being explained. The tour covers both roles in 13 steps. Visitors can skip it, and the animated **Demo mode** badge in the bottom-left corner replays it at any time.
+Every time the page loads, a step-by-step guide opens. Each **Next** moves to the right page and highlights the part being explained. The tour covers both roles in 13 steps. The first step opens in the center of the screen and must be clicked to begin; the following steps sit in the bottom-right corner. Visitors can close the tour after the first step, and the animated **Demo mode** badge in the bottom-left corner replays it at any time.
 
 ## User flow
 
