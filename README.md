@@ -1,4 +1,6 @@
-# AI Reporting PLNE: versi demo statis
+# AI Reporting | Jacksonciek: versi demo statis
+
+Live: https://ai-reporting-jacksonciek.netlify.app
 
 Branch `static-demo` ini adalah **demo portfolio** AI Reporting PLNE. Aplikasi berjalan sebagai situs statis penuh: tanpa backend, tanpa database, dan tanpa API key. Pengunjung tidak mengetik bebas. Mereka memilih use case yang sudah disiapkan, lalu melihat bagaimana aplikasi menjawab.
 
