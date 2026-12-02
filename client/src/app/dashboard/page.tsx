@@ -148,6 +148,7 @@ export default function DashboardPage() {
               <span>Documents</span>
             </Link>
             <Link
+              data-tour="open-chatbot"
               href="/chatbot"
               className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 hover:from-cyan-300 hover:to-indigo-600 transition-colors text-slate-900 font-medium shadow-lg shadow-cyan-500/25"
             >

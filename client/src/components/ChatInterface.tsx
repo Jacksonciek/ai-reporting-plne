@@ -17,6 +17,7 @@ import { Message } from "@/types";
 import { scenarios } from "@/lib/scenarios";
 import BarChart from "@/components/BarChart";
 import DemoBadge, { DEMO_NOTE } from "@/components/DemoBadge";
+import { COPYRIGHT } from "@/components/SiteFooter";
 import PdfViewerModal, { PdfTarget } from "@/components/PdfViewerModal";
 
 interface ChatInterfaceProps {
@@ -130,7 +131,7 @@ const EmptyState: React.FC = () => (
         animate={{ opacity: 1 }}
         transition={{ delay: 0.4 }}
       >
-        Pilih salah satu pertanyaan di bawah untuk melihat cara AI Reporting menjawab dari data laporan.
+        Pick one of the questions below to see how AI Reporting answers from the report data.
       </motion.p>
     </div>
   </motion.div>
@@ -308,14 +309,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             >
               <span className="inline-flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-cyan-300" />
-                Sumber: {source.document}, hal. {source.page}
+                Source: {source.document}, p. {source.page}
               </span>
               <button
                 onClick={() => setPdfTarget(source)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-1 text-cyan-100 hover:bg-cyan-500/20 transition-colors"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                Lihat sumber
+                View source
               </button>
             </div>
           ))}
@@ -429,7 +430,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   whileTap={{ scale: 0.95 }}
                 >
                   <RotateCcw className="w-4 h-4" />
-                  Reset percakapan
+                  Reset conversation
                 </motion.button>
                 <motion.button
                   onClick={onNewChat}
@@ -536,11 +537,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         transition={{ duration: 0.5, delay: 0.2 }}
       >
         <div className="max-w-4xl mx-auto space-y-3">
-          <div className="flex flex-wrap items-center gap-2" aria-label="Pilihan pertanyaan demo">
+          <div data-tour="question-chips" className="flex flex-wrap items-center gap-2" aria-label="Demo question options">
             {availableScenarios.length > 0 ? (
               <>
                 <span className="text-xs uppercase tracking-[0.15em] text-slate-400 mr-1">
-                  {messages.length ? "Tanya lagi:" : "Pilih pertanyaan:"}
+                  {messages.length ? "Ask another:" : "Pick a question:"}
                 </span>
                 {availableScenarios.map((scenario) => (
                   <motion.button
@@ -559,13 +560,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               </>
             ) : (
               <span className="text-sm text-slate-300">
-                Semua skenario demo sudah dicoba. Klik{" "}
+                You have tried every demo scenario. Click{" "}
                 <button
                   onClick={onResetConversation}
                   disabled={isBusy}
                   className="font-semibold text-cyan-300 hover:text-white underline-offset-2 hover:underline"
                 >
-                  Reset percakapan
+                  Reset conversation
                 </button>{" "}
                 untuk mengulang.
               </span>
@@ -576,7 +577,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             <textarea
               disabled
               aria-disabled="true"
-              placeholder="Demo mode: pilih salah satu pertanyaan di atas"
+              placeholder="Hi Jacksonciek, free typing is off in demo mode. Pick a question above"
               rows={1}
               className="w-full resize-none rounded-2xl border border-white/10 bg-slate-900/50 p-4 text-white placeholder-slate-500 cursor-not-allowed"
               style={{ minHeight: "56px", maxHeight: "200px" }}
@@ -593,6 +594,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         </div>
 
         <p className="text-xs text-slate-400 text-center mt-3">{DEMO_NOTE}</p>
+        <p className="text-[11px] text-slate-500 text-center mt-1">{COPYRIGHT}</p>
       </motion.div>
       </div>
     </>

@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { COPYRIGHT } from "@/components/SiteFooter";
 import Link from "next/link";
 import {
   Send,
@@ -280,9 +281,9 @@ const Welcome: React.FC<WelcomeProps> = ({
         </section>
 
         <section className="p-6 rounded-3xl bg-white/5 border border-white/10 backdrop-blur shadow-lg shadow-cyan-500/10 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="question-chips" className="flex flex-wrap items-center gap-2">
             <span className="text-xs uppercase tracking-[0.15em] text-slate-400 mr-1">
-              Pilih pertanyaan:
+              Pick a question:
             </span>
             {scenarios.map((scenario) => (
               <button
@@ -302,7 +303,7 @@ const Welcome: React.FC<WelcomeProps> = ({
               type="text"
               disabled
               aria-disabled="true"
-              placeholder="Demo mode: pilih salah satu pertanyaan di atas"
+              placeholder="Hi Jacksonciek, free typing is off in demo mode. Pick a question above"
               className="w-full p-5 pr-16 rounded-2xl bg-slate-900/50 border border-white/10 text-white placeholder-slate-500 cursor-not-allowed"
             />
             <button
@@ -340,6 +341,7 @@ const Welcome: React.FC<WelcomeProps> = ({
             Demo mode: prepared answers only. The full version uses the OpenAI API (GPT-4o) with a Flask backend.
           </p>
         </section>
+        <p className="text-[11px] text-slate-500 text-center pb-4">{COPYRIGHT}</p>
       </div>
     </div>
   );

@@ -64,9 +64,9 @@ const emptyForm: Partial<Transaction> = editableKeys.reduce(
 
 const formatMoney = (value: unknown) => {
   if (value === undefined || value === null || value === "") return "-";
-  if (typeof value === "number") return `Rp ${value.toLocaleString("id-ID")}`;
+  if (typeof value === "number") return `Rp ${value.toLocaleString("en-US")}`;
   const text = String(value).trim();
-  if (/^\d+(\.\d+)?$/.test(text)) return `Rp ${Number(text).toLocaleString("id-ID")}`;
+  if (/^\d+(\.\d+)?$/.test(text)) return `Rp ${Number(text).toLocaleString("en-US")}`;
   return text;
 };
 
@@ -437,6 +437,7 @@ export default function AdminPage() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
             <button
+              data-tour="reset-demo"
               onClick={handleResetDemo}
               className="inline-flex items-center gap-2 rounded-xl px-4 py-2 border border-amber-300/40 bg-amber-500/10 text-sm text-amber-100 hover:bg-amber-500/20 transition"
               title="Restore sample transactions and clear OCR history"
@@ -596,7 +597,7 @@ export default function AdminPage() {
                   Upload PDF (disabled in demo)
                 </button>
 
-                <div className="space-y-2" role="radiogroup" aria-label="Sample documents">
+                <div data-tour="ocr-samples" className="space-y-2" role="radiogroup" aria-label="Sample documents">
                   {sampleDocuments.map((sample) => {
                     const selected = pendingSampleId === sample.id;
                     return (
@@ -814,6 +815,7 @@ export default function AdminPage() {
         </div>
 
         <motion.div
+          data-tour="transactions"
           className="rounded-3xl border border-white/10 bg-white/5 backdrop-blur-xl p-6 shadow-2xl shadow-cyan-500/10"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
