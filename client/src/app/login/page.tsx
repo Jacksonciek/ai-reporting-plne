@@ -12,11 +12,11 @@ import {
   User2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { authService } from "@/services/auth";
+import { authService, DEMO_USERNAME } from "@/services/auth";
+import DemoBadge from "@/components/DemoBadge";
 
 export default function LoginPage() {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState(DEMO_USERNAME);
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
   const [feedback, setFeedback] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -35,7 +35,7 @@ export default function LoginPage() {
 
     try {
       setIsLoading(true);
-      const result = await authService.login(username, password);
+      const result = await authService.login(username);
       setStatus("success");
       setFeedback(result.message || "Login successful! Redirecting to dashboard.");
       router.push("/dashboard");
@@ -65,8 +65,12 @@ export default function LoginPage() {
                 Sign in
               </p>
               <h1 className="mt-2 text-3xl font-semibold text-white">
-                AI Reporting Login
+                AI Reporting | Jacksonciek
               </h1>
+              <DemoBadge className="mt-3" />
+              <p className="mt-3 text-sm text-slate-300">
+                Demo account only: no password and no server. Your chats stay in this browser.
+              </p>
             </div>
 
             <Link
@@ -78,7 +82,7 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          <form className="flex-1 space-y-6" onSubmit={handleSubmit}>
+          <form data-tour="login-form" className="flex-1 space-y-6" onSubmit={handleSubmit}>
             <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-6 shadow-lg shadow-cyan-500/15 backdrop-blur">
               <div className="space-y-5">
                 <label className="space-y-2">
@@ -90,7 +94,7 @@ export default function LoginPage() {
                     <input
                     type="text"
                     className="w-full rounded-2xl border border-white/10 bg-white/5 px-11 py-3 text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
-                    placeholder="enter username"
+                    placeholder="Jacksonciek"
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
                     required
@@ -106,11 +110,11 @@ export default function LoginPage() {
                     <Lock className="absolute left-3 top-3 h-5 w-5 text-cyan-300" />
                     <input
                     type="password"
-                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-11 py-3 text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
-                    placeholder="********"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      required
+                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-11 py-3 text-white placeholder:text-slate-500 cursor-not-allowed opacity-70"
+                    placeholder="Not needed in demo mode"
+                      value=""
+                      disabled
+                      aria-disabled="true"
                     />
                   </div>
                 </label>
@@ -120,7 +124,7 @@ export default function LoginPage() {
                   className="w-full rounded-2xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-5 py-3 text-lg font-semibold text-slate-900 shadow-lg shadow-cyan-500/30 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
                   disabled={isLoading}
                 >
-                  {isLoading ? "Processing..." : "Sign in now"}
+                  {isLoading ? "Processing..." : "Sign in as Demo User"}
                 </button>
               </div>
             </div>
@@ -164,7 +168,7 @@ export default function LoginPage() {
         <div className="mt-8 flex items-center gap-3 text-sm text-slate-300">
           <ShieldCheck className="h-4 w-4 text-cyan-300" />
           <p>
-            Once connected to the database, this authentication will immediately verify AI Reporting users.
+            The full version verifies users against the backend database (hashed passwords + JWT).
           </p>
         </div>
       </div>

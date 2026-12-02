@@ -1,0 +1,13 @@
+# Backend asli (Flask + OpenAI) tidak dipakai di versi demo statis.
+# Folder lokal yang tersisa (mis. .venv) diabaikan.
+server/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

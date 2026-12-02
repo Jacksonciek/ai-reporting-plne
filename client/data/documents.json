@@ -1,0 +1,21 @@
+{
+  "_readme": "Knowledge base documents served from public/docs. 'id' is referenced as 'document' in demo-scenarios.json.",
+  "documents": [
+    {
+      "id": "laporan_pembukuan_dummy_1.pdf",
+      "title": "Bookkeeping & Transaction Report (version 1)",
+      "file": "/docs/laporan_pembukuan_dummy_1.pdf",
+      "pages": 1,
+      "period": "03 Jan 2025 - 16 Jan 2025",
+      "description": "Sales transaction ledger for energy products of PT PLN Energi Nusantara (dummy data). Main dataset for the demo chatbot."
+    },
+    {
+      "id": "laporan_pembukuan_dummy.pdf",
+      "title": "Bookkeeping & Transaction Report (version 2)",
+      "file": "/docs/laporan_pembukuan_dummy.pdf",
+      "pages": 1,
+      "period": "03 Jan 2025 - 16 Jan 2025",
+      "description": "A variant of the same report with one different row (Inverter Hybrid 10kW). Used as a sample OCR document in the admin console."
+    }
+  ]
+}

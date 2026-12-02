@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import DemoBadge from "@/components/DemoBadge";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
+  BookOpen,
   Bot,
   LineChart,
   ShieldCheck,
@@ -44,8 +45,9 @@ export default function SplashHome() {
         >
           <div className="inline-flex items-center space-x-2 rounded-full border border-white/10 bg-white/10 px-4 py-1 text-sm font-medium tracking-wide text-slate-200 shadow-lg shadow-cyan-500/20">
             <Sparkles className="h-4 w-4 text-cyan-300" />
-            <span>AI Reporting</span>
+            <span>AI Reporting | Jacksonciek</span>
           </div>
+          <DemoBadge withNote className="justify-center lg:justify-start lg:ml-3" />
 
 
           <div className="space-y-4">
@@ -56,12 +58,13 @@ export default function SplashHome() {
               </span>
             </h1>
             <p className="text-lg text-slate-300 sm:text-xl">
-              Start from this splash screen and choose whether to log in or create a demo account.
+              Start from this splash screen and choose whether to log in or create an account.
             </p>
           </div>
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <Link
+              data-tour="start-login"
               href="/login"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-8 py-3 text-lg font-semibold text-slate-900 shadow-2xl shadow-cyan-500/30 transition hover:scale-105"
             >
@@ -72,7 +75,7 @@ export default function SplashHome() {
               href="/register"
               className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-8 py-3 text-lg font-semibold text-white shadow-sm transition hover:border-cyan-300/40 hover:bg-white/15"
             >
-              Register demo account
+              Register account
             </Link>
           </div>
 
@@ -80,6 +83,14 @@ export default function SplashHome() {
             <Bot className="h-5 w-5 text-cyan-300" />
             <span>The chatbot is ready right after you log in.</span>
           </div>
+
+          <Link
+            href="/documents/"
+            className="inline-flex items-center justify-center gap-2 text-sm text-cyan-300 hover:text-white lg:justify-start"
+          >
+            <BookOpen className="h-4 w-4" />
+            Browse the knowledge base documents
+          </Link>
         </motion.div>
 
         <motion.div

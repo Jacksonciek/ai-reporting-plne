@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
+import { COPYRIGHT } from "@/components/SiteFooter";
+import Link from "next/link";
 import {
   Send,
   Bot,
@@ -11,6 +13,8 @@ import {
   Clock,
 } from "lucide-react";
 import { Room } from "@/types";
+import { findScenarioById, scenarios, welcomeCards } from "@/lib/scenarios";
+import DemoBadge from "@/components/DemoBadge";
 
 interface WelcomeProps {
   onSendMessage: (message: string) => Promise<void>;
@@ -50,8 +54,6 @@ const Welcome: React.FC<WelcomeProps> = ({
   rooms,
   onRoomSelect,
 }) => {
-  const [inputValue, setInputValue] = useState("");
-
   const stats = useMemo(() => {
     const totalChats = rooms.length;
     const activeToday = rooms.filter((room) => {
@@ -105,41 +107,24 @@ const Welcome: React.FC<WelcomeProps> = ({
       .slice(0, 4);
   }, [rooms]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim() || isBotTyping) return;
-    const message = inputValue.trim();
-    setInputValue("");
-    await onSendMessage(message);
-  };
+  const iconFor = (icon: string) =>
+    icon === "file" ? (
+      <FileText className="w-5 h-5" />
+    ) : icon === "message" ? (
+      <MessageSquare className="w-5 h-5" />
+    ) : (
+      <BarChart3 className="w-5 h-5" />
+    );
 
-  const samplePrompts = [
-    {
-      icon: <BarChart3 className="w-5 h-5" />,
-      title: "Sales Analysis",
-      prompt: "Share the top 3 product categories by sales",
-      gradient: "from-emerald-400 to-cyan-400",
-    },
-    {
-      icon: <FileText className="w-5 h-5" />,
-      title: "Export Data",
-      prompt:
-        "Generate an Excel file containing sales for the electronics category",
-      gradient: "from-purple-400 to-pink-400",
-    },
-    {
-      icon: <BarChart3 className="w-5 h-5" />,
-      title: "City Performance",
-      prompt: "Show me the highest sales by city",
-      gradient: "from-orange-400 to-red-400",
-    },
-    {
-      icon: <MessageSquare className="w-5 h-5" />,
-      title: "General Inquiry",
-      prompt: "Hello, I need a quick summary of today",
-      gradient: "from-blue-400 to-indigo-400",
-    },
-  ];
+  // Demo: the "Jumpstart" cards map to scripted scenarios in data/demo-scenarios.json.
+  const samplePrompts = welcomeCards
+    .map((card) => {
+      const scenario = findScenarioById(card.scenarioId);
+      return scenario
+        ? { icon: iconFor(card.icon), title: card.title, prompt: scenario.question, gradient: card.gradient }
+        : null;
+    })
+    .filter((card): card is NonNullable<typeof card> => card !== null);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 relative overflow-hidden text-slate-100">
@@ -158,6 +143,7 @@ const Welcome: React.FC<WelcomeProps> = ({
                 Conversation dashboard
               </span>
             </div>
+            <DemoBadge className="ml-3" />
             <div className="flex items-center space-x-3">
               <div className="p-4 rounded-2xl bg-gradient-to-br from-cyan-500/20 via-blue-500/20 to-indigo-500/20 border border-white/10 backdrop-blur">
                 <Bot className="w-8 h-8 text-cyan-300" />
@@ -173,7 +159,7 @@ const Welcome: React.FC<WelcomeProps> = ({
             </div>
           </div>
           <div className="text-sm text-slate-300 border border-white/10 bg-white/10 rounded-2xl px-4 py-3 backdrop-blur-lg shadow-sm">
-            The system is ready for new prompts anytime. Start by typing your question below.
+            Demo mode: pick one of the prepared questions. Answers come from the bundled bookkeeping PDF.
           </div>
         </header>
 
@@ -206,13 +192,12 @@ const Welcome: React.FC<WelcomeProps> = ({
                   A snapshot of your last 4 chats
                 </p>
               </div>
-              <button
+              <Link
+                href="/documents/"
                 className="text-sm text-cyan-300 hover:text-white transition-colors"
-                onClick={() => onSendMessage("Please summarize my latest conversations.")}
-                disabled={isBotTyping}
               >
-                Summarize chats
-              </button>
+                View documents
+              </Link>
             </div>
 
             {recentRooms.length ? (
@@ -284,29 +269,47 @@ const Welcome: React.FC<WelcomeProps> = ({
               </div>
             </div>
             <div className="p-4 rounded-2xl border border-white/10 bg-white/5 text-xs text-slate-300 shadow-sm">
-              Tip: use natural language such as{" "}
-              <span className="text-blue-700">
-                &quot;Compare sales performance in 2023 vs 2024&quot;
-              </span>{" "}
-              so the bot immediately understands the context.
+              Tip: in the full version you type questions in natural language and the
+              bot turns them into SQL with GPT-4o. This demo replays prepared answers
+              taken from{" "}
+              <Link href="/documents/" className="text-cyan-300 hover:text-white">
+                laporan_pembukuan_dummy_1.pdf
+              </Link>
+              .
             </div>
           </div>
         </section>
 
         <section className="p-6 rounded-3xl bg-white/5 border border-white/10 backdrop-blur shadow-lg shadow-cyan-500/10 space-y-4">
-          <form onSubmit={handleSubmit} className="relative">
+          <div data-tour="question-chips" className="flex flex-wrap items-center gap-2">
+            <span className="text-xs uppercase tracking-[0.15em] text-slate-400 mr-1">
+              Pick a question:
+            </span>
+            {scenarios.map((scenario) => (
+              <button
+                key={scenario.id}
+                onClick={() => onSendMessage(scenario.question)}
+                disabled={isBotTyping}
+                title={scenario.question}
+                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-500/10 px-3 py-1.5 text-sm text-cyan-50 hover:bg-cyan-500/20 hover:border-cyan-300/60 transition-colors disabled:opacity-40"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                {scenario.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative">
             <input
               type="text"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Ask something about your sales data..."
-              className="w-full p-5 pr-16 rounded-2xl bg-slate-900/70 border border-white/10 text-white placeholder-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-300/40 transition-all"
-              disabled={isBotTyping}
+              disabled
+              aria-disabled="true"
+              placeholder="Hi Jacksonciek, free typing is off in demo mode. Pick a question above"
+              className="w-full p-5 pr-16 rounded-2xl bg-slate-900/50 border border-white/10 text-white placeholder-slate-500 cursor-not-allowed"
             />
             <button
-              type="submit"
-              disabled={!inputValue.trim() || isBotTyping}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-3 rounded-xl bg-blue-600 hover:bg-blue-500 transition-colors disabled:opacity-50 shadow"
+              type="button"
+              disabled
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-3 rounded-xl bg-blue-600 opacity-40 cursor-not-allowed shadow"
             >
               {isBotTyping ? (
                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -314,7 +317,7 @@ const Welcome: React.FC<WelcomeProps> = ({
                 <Send className="w-5 h-5 text-white" />
               )}
             </button>
-          </form>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-center">
             {[
@@ -335,9 +338,10 @@ const Welcome: React.FC<WelcomeProps> = ({
             ))}
           </div>
           <p className="text-xs text-slate-400 text-center">
-            AI can make mistakes. Please verify important information.
+            Demo mode: prepared answers only. The full version uses the OpenAI API (GPT-4o) with a Flask backend.
           </p>
         </section>
+        <p className="text-[11px] text-slate-500 text-center pb-4">{COPYRIGHT}</p>
       </div>
     </div>
   );
