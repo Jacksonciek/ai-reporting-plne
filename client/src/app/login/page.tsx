@@ -65,7 +65,7 @@ export default function LoginPage() {
                 Sign in
               </p>
               <h1 className="mt-2 text-3xl font-semibold text-white">
-                AI Reporting Login
+                AI Reporting | Jacksonciek
               </h1>
               <DemoBadge className="mt-3" />
               <p className="mt-3 text-sm text-slate-300">
@@ -82,7 +82,7 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          <form className="flex-1 space-y-6" onSubmit={handleSubmit}>
+          <form data-tour="login-form" className="flex-1 space-y-6" onSubmit={handleSubmit}>
             <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-6 shadow-lg shadow-cyan-500/15 backdrop-blur">
               <div className="space-y-5">
                 <label className="space-y-2">
@@ -94,7 +94,7 @@ export default function LoginPage() {
                     <input
                     type="text"
                     className="w-full rounded-2xl border border-white/10 bg-white/5 px-11 py-3 text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
-                    placeholder="enter username"
+                    placeholder="Jacksonciek"
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
                     required

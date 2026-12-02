@@ -261,7 +261,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   backgroundSize: "200% 200%",
                 }}
               >
-                AI Reporting
+                AI Reporting | Jacksonciek
               </motion.div>
             </AnimatePresence>
           </div>

@@ -45,7 +45,7 @@ export default function SplashHome() {
         >
           <div className="inline-flex items-center space-x-2 rounded-full border border-white/10 bg-white/10 px-4 py-1 text-sm font-medium tracking-wide text-slate-200 shadow-lg shadow-cyan-500/20">
             <Sparkles className="h-4 w-4 text-cyan-300" />
-            <span>AI Reporting</span>
+            <span>AI Reporting | Jacksonciek</span>
           </div>
           <DemoBadge withNote className="justify-center lg:justify-start lg:ml-3" />
 
@@ -64,6 +64,7 @@ export default function SplashHome() {
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <Link
+              data-tour="start-login"
               href="/login"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-8 py-3 text-lg font-semibold text-slate-900 shadow-2xl shadow-cyan-500/30 transition hover:scale-105"
             >

@@ -86,7 +86,7 @@ export default function RegisterPage() {
                   <input
                     type="text"
                     className="w-full rounded-2xl border border-white/10 bg-white/5 px-11 py-3 text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
-                    placeholder="choose a display name"
+                    placeholder="Jacksonciek"
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
                     maxLength={40}

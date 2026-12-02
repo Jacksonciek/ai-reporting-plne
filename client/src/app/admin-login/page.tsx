@@ -153,7 +153,7 @@ export default function AdminLoginPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-300/30"
-                placeholder="username"
+                placeholder="Jacksonciek-admin"
                 required
               />
             </div>
@@ -171,6 +171,7 @@ export default function AdminLoginPage() {
             </div>
 
             <button
+              data-tour="admin-login-submit"
               type="submit"
               disabled={loading}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-5 py-3 text-slate-900 font-semibold shadow-lg shadow-cyan-500/30 transition hover:scale-[1.01] disabled:opacity-60"
